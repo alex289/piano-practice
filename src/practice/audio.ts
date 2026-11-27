@@ -6,7 +6,14 @@ export async function audioContext() {
   return audio
 }
 
-function tone(context: AudioContext, at: number, hz: number, duration: number, volume: number, type: OscillatorType) {
+function tone(
+  context: AudioContext,
+  at: number,
+  hz: number,
+  duration: number,
+  volume: number,
+  type: OscillatorType,
+) {
   const oscillator = context.createOscillator()
   const gain = context.createGain()
   oscillator.type = type
@@ -21,7 +28,7 @@ function tone(context: AudioContext, at: number, hz: number, duration: number, v
 }
 
 export function click(context: AudioContext, at: number, accent: boolean) {
-  tone(context, at, accent ? 1360 : 920, 0.075, accent ? 0.17 : 0.10, 'sine')
+  tone(context, at, accent ? 1360 : 920, 0.075, accent ? 0.17 : 0.1, 'sine')
 }
 
 export async function playNote(note: number) {

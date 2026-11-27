@@ -27,7 +27,12 @@ export const patterns = {
   Triplets: Array.from({ length: 12 }, (_, i) => i / 3),
   Syncopation: [0, 0.5, 1.5, 2, 3.5],
 } as const
-export const inversions = ['Root position', '1st inversion', '2nd inversion', '3rd inversion'] as const
+export const inversions = [
+  'Root position',
+  '1st inversion',
+  '2nd inversion',
+  '3rd inversion',
+] as const
 export const directions = ['Up & down', 'Up', 'Down'] as const
 
 export type Mode = 'scale' | 'chord' | 'rhythm' | 'lick'
@@ -47,8 +52,16 @@ export type Settings = {
   bpm: number
 }
 export const defaults: Settings = {
-  mode: 'scale', root: 0, scale: 'Major', chord: 'Major', inversion: 0,
-  direction: 'Up & down', octaves: 1, pattern: 'Quarter notes', bars: 2, bpm: 80,
+  mode: 'scale',
+  root: 0,
+  scale: 'Major',
+  chord: 'Major',
+  inversion: 0,
+  direction: 'Up & down',
+  octaves: 1,
+  pattern: 'Quarter notes',
+  bars: 2,
+  bpm: 80,
 }
 
 export const pitchClass = (midi: number) => ((midi % 12) + 12) % 12
@@ -58,16 +71,25 @@ export function sequence(settings: Settings): number[] {
   // Two octaves always fit the same three-octave practice keyboard.
   const root = 48 + settings.root
   if (settings.mode === 'chord') {
-    return chords[settings.chord].map((offset, i) => root + offset + (i < settings.inversion ? 12 : 0)).sort((a, b) => a - b)
+    return chords[settings.chord]
+      .map((offset, i) => root + offset + (i < settings.inversion ? 12 : 0))
+      .sort((a, b) => a - b)
   }
-  if (settings.mode === 'lick') return [7, 10, 12, 15, 14, 12, 10, 7, 0].map(x => root + x)
+  if (settings.mode === 'lick') return [7, 10, 12, 15, 14, 12, 10, 7, 0].map((x) => root + x)
   if (settings.mode === 'rhythm') return []
   const scale = scales[settings.scale]
-  const up = Array.from({ length: settings.octaves }, (_, octave) => scale.map(x => root + x + octave * 12)).flat()
+  const up = Array.from({ length: settings.octaves }, (_, octave) =>
+    scale.map((x) => root + x + octave * 12),
+  ).flat()
   up.push(root + settings.octaves * 12)
-  const descending = settings.scale === 'Melodic minor'
-    ? Array.from({ length: settings.octaves }, (_, i) => scales['Natural minor'].map(x => root + x + i * 12)).flat().reverse()
-    : up.slice(0, -1).reverse()
+  const descending =
+    settings.scale === 'Melodic minor'
+      ? Array.from({ length: settings.octaves }, (_, i) =>
+          scales['Natural minor'].map((x) => root + x + i * 12),
+        )
+          .flat()
+          .reverse()
+      : up.slice(0, -1).reverse()
   if (settings.direction === 'Down') return [up[up.length - 1], ...descending]
   if (settings.direction === 'Up') return up
   return [...up, ...descending]
@@ -76,15 +98,25 @@ export function sequence(settings: Settings): number[] {
 export function chordMatches(target: number[], played: Iterable<number>) {
   const notes = [...played].sort((a, b) => a - b)
   const classes = new Set(notes.map(pitchClass))
-  return classes.size === target.length && pitchClass(notes[0]) === pitchClass(target[0])
-    && target.every(note => classes.has(pitchClass(note)))
+  return (
+    classes.size === target.length &&
+    pitchClass(notes[0]) === pitchClass(target[0]) &&
+    target.every((note) => classes.has(pitchClass(note)))
+  )
 }
 
 export function beatsFor(settings: Settings) {
-  return Array.from({ length: settings.bars }, (_, bar) => patterns[settings.pattern].map(beat => beat + bar * 4)).flat()
+  return Array.from({ length: settings.bars }, (_, bar) =>
+    patterns[settings.pattern].map((beat) => beat + bar * 4),
+  ).flat()
 }
 
-export function closestBeat(beats: number[], elapsed: number, beatMs: number, graded: Record<number, boolean>) {
+export function closestBeat(
+  beats: number[],
+  elapsed: number,
+  beatMs: number,
+  graded: Record<number, boolean>,
+) {
   let index = -1
   let distance = Math.min(beatMs / 7, 160)
   for (let i = 0; i < beats.length; i++) {
@@ -100,22 +132,30 @@ export function closestBeat(beats: number[], elapsed: number, beatMs: number, gr
 export function titleFor(settings: Settings) {
   const root = roots[settings.root]
   switch (settings.mode) {
-    case 'scale': return `${root} ${settings.scale}`
-    case 'chord': return `${root} ${settings.chord}`
-    case 'rhythm': return settings.pattern
-    case 'lick': return `${root} blues turnaround`
+    case 'scale':
+      return `${root} ${settings.scale}`
+    case 'chord':
+      return `${root} ${settings.chord}`
+    case 'rhythm':
+      return settings.pattern
+    case 'lick':
+      return `${root} blues turnaround`
   }
 }
 
 export function detailFor(settings: Settings) {
   switch (settings.mode) {
-    case 'scale': return `${settings.direction} · ${settings.octaves} ${settings.octaves === 1 ? 'octave' : 'octaves'}`
-    case 'chord': return inversions[settings.inversion]
-    case 'rhythm': return `${settings.bars} ${settings.bars === 1 ? 'bar' : 'bars'} · ${settings.bpm} BPM`
-    case 'lick': return 'Transposable blues phrase'
+    case 'scale':
+      return `${settings.direction} · ${settings.octaves} ${settings.octaves === 1 ? 'octave' : 'octaves'}`
+    case 'chord':
+      return inversions[settings.inversion]
+    case 'rhythm':
+      return `${settings.bars} ${settings.bars === 1 ? 'bar' : 'bars'} · ${settings.bpm} BPM`
+    case 'lick':
+      return 'Transposable blues phrase'
   }
 }
 
 export function accuracy(correct: number, mistakes: number) {
-  return correct + mistakes ? Math.round(100 * correct / (correct + mistakes)) : 0
+  return correct + mistakes ? Math.round((100 * correct) / (correct + mistakes)) : 0
 }

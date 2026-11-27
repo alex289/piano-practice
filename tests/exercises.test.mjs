@@ -1,10 +1,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { beatsFor, chordMatches, closestBeat, defaults, sequence } from '../src/practice/exercises.ts'
+import {
+  beatsFor,
+  chordMatches,
+  closestBeat,
+  defaults,
+  sequence,
+} from '../src/practice/exercises.ts'
 
 test('Lydian raises scale degree four and changes direction at the top', () => {
-  assert.deepEqual(sequence({ ...defaults, scale: 'Lydian' }),
-    [48, 50, 52, 54, 55, 57, 59, 60, 59, 57, 55, 54, 52, 50, 48])
+  assert.deepEqual(
+    sequence({ ...defaults, scale: 'Lydian' }),
+    [48, 50, 52, 54, 55, 57, 59, 60, 59, 57, 55, 54, 52, 50, 48],
+  )
 })
 
 test('classical melodic minor descends as natural minor across octaves', () => {

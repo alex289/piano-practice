@@ -1,11 +1,13 @@
 FROM node:26-trixie-slim AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json pnpm-lock.yaml ./
+# Bootstrap the version pinned in package.json.
+RUN npm install --global "pnpm@$(node -p 'require("./package.json").packageManager.split("@")[1]')"
 # The locked dependencies ship binaries for this platform.
-RUN npm ci --ignore-scripts --no-audit --no-fund \
+RUN pnpm install --frozen-lockfile --ignore-scripts \
   && node -e "new (require('better-sqlite3'))(':memory:').close()"
 COPY . .
-RUN npm run build && npm run check && npm test
+RUN pnpm build && pnpm check && pnpm lint && pnpm format:check && pnpm test
 
 FROM node:26-trixie-slim
 WORKDIR /app

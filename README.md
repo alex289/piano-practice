@@ -34,6 +34,10 @@ SQLite migrations run automatically on first use. The named `practice-data` volu
 
 ## Development
 
-Use Node 26 and npm. `npm ci --ignore-scripts`, then `npm run dev -- --host 127.0.0.1 --port 4187`. The development command reads `.env` if present. Run `npm run build && npm run check && npm test` to validate. Generate a migration after editing the schema with `npm run db:generate`.
+Use Node 26 and the pnpm version pinned in `package.json`. Run `pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm dev --host 127.0.0.1 --port 4187`. The development command reads `.env` if present.
+
+Run `pnpm build && pnpm check && pnpm lint && pnpm format:check && pnpm test` to validate. Use `pnpm format` to apply Oxfmt, and `pnpm db:generate` to generate a migration after editing the schema.
+
+Nitro packages TanStack Start's Vite build as a standalone Node server at `.output/server/index.mjs`. The Docker image runs that entry point to serve the frontend and the Pocket ID and practice-history API routes.
 
 MVP scope includes one-hand scale note matching, chord voicings graded by pitch classes and bass, four rhythm patterns with a four-beat count-in, and one built-in lick. Custom exercise authoring, fingering, and staff notation are outside this first build.

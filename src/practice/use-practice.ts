@@ -70,34 +70,50 @@ export function usePractice(settings: Settings, onFinish: (attempt: AttemptInput
         return
       }
       if (next !== generation.current) return
-      startAt = performance.now() + 4 * 60_000 / settings.bpm + 100
+      startAt = performance.now() + (4 * 60_000) / settings.bpm + 100
     }
     const run: Run = {
-      id: crypto.randomUUID?.() ?? '', settings, startAt, correct: 0, mistakes: 0,
-      step: 0, streak: 0, graded: {}, feedback: null,
+      id: crypto.randomUUID?.() ?? '',
+      settings,
+      startAt,
+      correct: 0,
+      mistakes: 0,
+      step: 0,
+      streak: 0,
+      graded: {},
+      feedback: null,
     }
     active.current = run
     setClock(performance.now())
-    setFeedback({ kind: 'neutral', text: settings.mode === 'rhythm' ? 'Listen for the count-in.' : 'Play the highlighted notes.' })
+    setFeedback({
+      kind: 'neutral',
+      text: settings.mode === 'rhythm' ? 'Listen for the count-in.' : 'Play the highlighted notes.',
+    })
     setPending(false)
     publish(run)
     setPhase('active')
   }
 
-  const finish = useCallback((run: Run, at: number) => {
-    if (active.current !== run) return
-    active.current = null
-    clearTimeout(chordTimer.current)
-    chordTimer.current = undefined
-    setSelected([])
-    setClock(at)
-    setPhase('complete')
-    publish(run)
-    onFinish({
-      id: run.id, settings: run.settings, correct: run.correct, mistakes: run.mistakes,
-      elapsedMs: Math.max(0, Math.round(at - run.startAt)),
-    })
-  }, [onFinish])
+  const finish = useCallback(
+    (run: Run, at: number) => {
+      if (active.current !== run) return
+      active.current = null
+      clearTimeout(chordTimer.current)
+      chordTimer.current = undefined
+      setSelected([])
+      setClock(at)
+      setPhase('complete')
+      publish(run)
+      onFinish({
+        id: run.id,
+        settings: run.settings,
+        correct: run.correct,
+        mistakes: run.mistakes,
+        elapsedMs: Math.max(0, Math.round(at - run.startAt)),
+      })
+    },
+    [onFinish],
+  )
 
   function gradeChord(notes: number[], at: number) {
     const run = active.current
@@ -114,7 +130,13 @@ export function usePractice(settings: Settings, onFinish: (attempt: AttemptInput
     } else {
       run.mistakes++
       run.streak = 0
-      run.feedback = { kind: 'wrong', text: `Played ${notes.sort((a, b) => a - b).map(noteName).join(', ')}. Check the chord tones and lowest note.` }
+      run.feedback = {
+        kind: 'wrong',
+        text: `Played ${notes
+          .sort((a, b) => a - b)
+          .map(noteName)
+          .join(', ')}. Check the chord tones and lowest note.`,
+      }
       publish(run)
     }
   }
@@ -138,7 +160,13 @@ export function usePractice(settings: Settings, onFinish: (attempt: AttemptInput
         run.graded[index] = true
         run.correct++
         run.streak++
-        run.feedback = { kind: 'correct', text: Math.abs(offset) < 20 ? 'On the beat.' : `${offset < 0 ? 'Early' : 'Late'} by ${Math.abs(offset)} ms.` }
+        run.feedback = {
+          kind: 'correct',
+          text:
+            Math.abs(offset) < 20
+              ? 'On the beat.'
+              : `${offset < 0 ? 'Early' : 'Late'} by ${Math.abs(offset)} ms.`,
+        }
         mark([note], 'correct')
       } else {
         run.mistakes++
@@ -171,7 +199,10 @@ export function usePractice(settings: Settings, onFinish: (attempt: AttemptInput
       run.streak++
       run.feedback = { kind: 'correct', text: `Correct · ${noteName(note)}` }
       mark([note], 'correct')
-      if (run.step === target.length) { finish(run, at); return }
+      if (run.step === target.length) {
+        finish(run, at)
+        return
+      }
     } else {
       run.mistakes++
       run.streak = 0
@@ -222,20 +253,42 @@ export function usePractice(settings: Settings, onFinish: (attempt: AttemptInput
     return () => clearInterval(timer)
   }, [phase, finish])
 
-  useEffect(() => () => {
-    clearTimeout(chordTimer.current)
-    clearTimeout(markTimer.current)
-  }, [])
+  useEffect(
+    () => () => {
+      clearTimeout(chordTimer.current)
+      clearTimeout(markTimer.current)
+    },
+    [],
+  )
 
   return {
-    phase, pending, view, clock, feedback: view?.feedback ?? feedback, pressed, marked, selected,
-    start, stop, noteOn, noteOff, releaseMatching,
-    toggleSelected: (note: number) => setSelected(previous => previous.includes(note) ? previous.filter(x => x !== note) : [...previous, note]),
+    phase,
+    pending,
+    view,
+    clock,
+    feedback: view?.feedback ?? feedback,
+    pressed,
+    marked,
+    selected,
+    start,
+    stop,
+    noteOn,
+    noteOff,
+    releaseMatching,
+    toggleSelected: (note: number) =>
+      setSelected((previous) =>
+        previous.includes(note) ? previous.filter((x) => x !== note) : [...previous, note],
+      ),
     checkSelected: () => gradeChord(selected, performance.now()),
   }
 }
 
-export function useMetronome(bpm: number, enabled: boolean, rhythmStart: number | null, rhythmBars: number) {
+export function useMetronome(
+  bpm: number,
+  enabled: boolean,
+  rhythmStart: number | null,
+  rhythmBars: number,
+) {
   const [beat, setBeat] = useState(-1)
 
   useEffect(() => {
@@ -245,27 +298,37 @@ export function useMetronome(bpm: number, enabled: boolean, rhythmStart: number 
     }
     let disposed = false
     let timer: ReturnType<typeof setInterval> | undefined
-    void audioContext().then(context => {
-      if (disposed) return
-      const interval = 60 / bpm
-      const first = rhythmStart === null ? context.currentTime + 0.06
-        : context.currentTime + (rhythmStart - performance.now()) / 1000 - 4 * interval
-      const total = rhythmStart === null ? Infinity : (rhythmBars + 1) * 4
-      let index = Math.min(total, Math.max(0, Math.ceil((context.currentTime - first) / interval)))
-      function update() {
-        const now = context.currentTime
-        while (index < total && first + index * interval < now + 0.12) {
-          const at = first + index * interval
-          if (at >= now - 0.04) click(context, Math.max(at, now), index % 4 === 0)
-          index++
+    void audioContext()
+      .then((context) => {
+        if (disposed) return
+        const interval = 60 / bpm
+        const first =
+          rhythmStart === null
+            ? context.currentTime + 0.06
+            : context.currentTime + (rhythmStart - performance.now()) / 1000 - 4 * interval
+        const total = rhythmStart === null ? Infinity : (rhythmBars + 1) * 4
+        let index = Math.min(
+          total,
+          Math.max(0, Math.ceil((context.currentTime - first) / interval)),
+        )
+        function update() {
+          const now = context.currentTime
+          while (index < total && first + index * interval < now + 0.12) {
+            const at = first + index * interval
+            if (at >= now - 0.04) click(context, Math.max(at, now), index % 4 === 0)
+            index++
+          }
+          const current = Math.floor((now - first) / interval)
+          setBeat(current >= 0 && current < total ? current % 4 : -1)
         }
-        const current = Math.floor((now - first) / interval)
-        setBeat(current >= 0 && current < total ? current % 4 : -1)
-      }
-      update()
-      timer = setInterval(update, 25)
-    }).catch(() => setBeat(-1))
-    return () => { disposed = true; clearInterval(timer) }
+        update()
+        timer = setInterval(update, 25)
+      })
+      .catch(() => setBeat(-1))
+    return () => {
+      disposed = true
+      clearInterval(timer)
+    }
   }, [bpm, enabled, rhythmStart, rhythmBars])
 
   return beat

@@ -22,4 +22,4 @@ function openDatabase() {
 }
 
 let state: ReturnType<typeof openDatabase> | undefined
-export const database = () => state ??= openDatabase()
+export const database = () => (state ??= openDatabase())

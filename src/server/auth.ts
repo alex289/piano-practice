@@ -7,10 +7,17 @@ import * as schema from './schema'
 export const appOrigin = new URL(process.env.APP_URL || 'http://localhost:4187').origin
 
 function setupAuth() {
-  const { POCKET_ID_DISCOVERY_URL: discoveryUrl, POCKET_ID_CLIENT_ID: clientId, POCKET_ID_CLIENT_SECRET: clientSecret, BETTER_AUTH_SECRET: secret } = process.env
+  const {
+    POCKET_ID_DISCOVERY_URL: discoveryUrl,
+    POCKET_ID_CLIENT_ID: clientId,
+    POCKET_ID_CLIENT_SECRET: clientSecret,
+    BETTER_AUTH_SECRET: secret,
+  } = process.env
   if (!discoveryUrl && !clientId && !clientSecret) return null
   if (!discoveryUrl || !clientId || !clientSecret || !secret || secret.length < 32) {
-    throw new Error('Pocket ID requires a discovery URL, client ID, client secret, and BETTER_AUTH_SECRET of at least 32 characters')
+    throw new Error(
+      'Pocket ID requires a discovery URL, client ID, client secret, and BETTER_AUTH_SECRET of at least 32 characters',
+    )
   }
   return betterAuth({
     appName: 'Piano Practice',
@@ -18,9 +25,20 @@ function setupAuth() {
     secret,
     database: drizzleAdapter(database().db, { provider: 'sqlite', schema }),
     account: { encryptOAuthTokens: true },
-    plugins: [genericOAuth({ config: [
-      { providerId: 'pocket-id', clientId, clientSecret, discoveryUrl, scopes: ['openid', 'profile', 'email'], pkce: true },
-    ] })],
+    plugins: [
+      genericOAuth({
+        config: [
+          {
+            providerId: 'pocket-id',
+            clientId,
+            clientSecret,
+            discoveryUrl,
+            scopes: ['openid', 'profile', 'email'],
+            pkce: true,
+          },
+        ],
+      }),
+    ],
   })
 }
 

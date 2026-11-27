@@ -1,0 +1,26 @@
+name: piano-practice
+services:
+  app:
+    image: piano-practice:local
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PIANO_PORT:-4187}:3000"
+    environment:
+      APP_URL: "${APP_URL:-http://localhost:${PIANO_PORT:-4187}}"
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:-}"
+      POCKET_ID_DISCOVERY_URL: "${POCKET_ID_DISCOVERY_URL:-}"
+      POCKET_ID_CLIENT_ID: "${POCKET_ID_CLIENT_ID:-}"
+      POCKET_ID_CLIENT_SECRET: "${POCKET_ID_CLIENT_SECRET:-}"
+    volumes:
+      - practice-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  practice-data:

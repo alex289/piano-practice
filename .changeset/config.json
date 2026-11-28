@@ -1,6 +1,11 @@
 {
 	"$schema": "https://unpkg.com/@changesets/config@4.0.0/schema.json",
-	"changelog": "@changesets/cli/changelog",
+	"changelog": [
+		"@changesets/changelog-github",
+		{
+			"repo": "alex289/piano-practice"
+		}
+	],
 	"commit": false,
 	"baseBranch": "main",
 	"privatePackages": {

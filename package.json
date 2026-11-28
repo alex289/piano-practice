@@ -33,6 +33,7 @@
 		"zod": "^4.0.0"
 	},
 	"devDependencies": {
+		"@changesets/changelog-github": "^1.0.1",
 		"@changesets/cli": "^3.0.3",
 		"@tailwindcss/vite": "4.3.5",
 		"@types/better-sqlite3": "^7.6.0",

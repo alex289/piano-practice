@@ -24,7 +24,7 @@ The `practice-data` Docker volume stores accounts and attempt history. Back it u
 
 ### Use a published image
 
-Once a [GitHub release](https://github.com/alex289/piano-practice/releases) is available, set `PIANO_IMAGE=ghcr.io/alex289/piano-practice:latest` in `.env`, then run:
+To use a published [GitHub release](https://github.com/alex289/piano-practice/releases) instead of building locally, set `PIANO_IMAGE=ghcr.io/alex289/piano-practice:latest` in `.env`, then run:
 
 ```sh
 docker compose up -d --pull always --no-build
@@ -49,7 +49,7 @@ Piano Practice supports one configurable OpenID Connect provider per deployment,
 | `OIDC_TOKEN_AUTH_METHOD` | `client_secret_post` (default), `client_secret_basic`, or `none` for a public client.                      |
 | `BETTER_AUTH_SECRET`     | A stable secret of at least 32 characters. Generate one with `openssl rand -hex 32`.                       |
 
-Leave the discovery URL and client credentials blank for guest-only mode. Existing deployments using `POCKET_ID_*` variables can keep their current configuration and `/api/auth/callback/pocket-id` URL. When migrating those settings to `OIDC_*`, set `OIDC_PROVIDER_ID=pocket-id` to retain existing account and callback identifiers.
+Leave the discovery URL and client credentials blank for guest-only mode.
 
 ## Development
 

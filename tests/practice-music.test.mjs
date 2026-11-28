@@ -1,24 +1,32 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { backingVoices, harmonyFor, ticksPerBar, ticksPerBeat } from "../src/practice/backing.ts";
-import { chordSteps, defaults, sequence, titleFor } from "../src/practice/exercises.ts";
+import { chordSteps, defaults, sequence } from "../src/practice/exercises.ts";
 import { settingsSchema } from "../src/practice/history.ts";
 import { licks } from "../src/practice/licks.ts";
 
-test("legacy history retains its single chord or original lick", () => {
-	const legacy = { ...defaults, inversion: 2 };
-	delete legacy.chordDrill;
-	delete legacy.lick;
-	const chord = settingsSchema.parse({ ...legacy, mode: "chord", chord: "Dominant 7" });
+test("settings schema validates required fields, inversions, and one-register chords", () => {
+	const oneRegister = settingsSchema.parse({
+		...defaults,
+		mode: "chord",
+		chord: "Dominant 7",
+		chordDrill: "One register",
+		inversion: 2,
+	});
 	assert.deepEqual(
-		chordSteps(chord).map((step) => step.notes),
+		chordSteps(oneRegister).map((step) => step.notes),
 		[[55, 58, 60, 64]],
 	);
-	const lick = settingsSchema.parse({ ...legacy, mode: "lick" });
-	assert.equal(titleFor(lick), "C Blues turnaround");
-	assert.deepEqual(sequence(lick), [55, 58, 60, 63, 62, 60, 58, 55, 48]);
 	assert.equal(settingsSchema.safeParse({ ...defaults, inversion: "all" }).success, true);
 	assert.equal(settingsSchema.safeParse({ ...defaults, inversion: 3 }).success, false);
+	assert.equal(
+		settingsSchema.safeParse({ ...defaults, chordDrill: "Single chord" }).success,
+		false,
+	);
+	const incomplete = { ...defaults };
+	delete incomplete.chordDrill;
+	delete incomplete.lick;
+	assert.equal(settingsSchema.safeParse(incomplete).success, false);
 });
 
 test("each lick transposes and has ordered beats inside its loop", () => {

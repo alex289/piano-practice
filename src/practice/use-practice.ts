@@ -142,7 +142,7 @@ export function usePractice(settings: Settings, onFinish: (attempt: AttemptInput
 		}
 		const { steps } = run.exercise;
 		const expected = steps[run.step].notes;
-		const exactBass = run.settings.chordDrill !== "Single chord";
+		const exactBass = run.settings.chordDrill !== "One register";
 		const correct = chordMatches(expected, notes, exactBass);
 		mark(notes, correct ? "correct" : "wrong");
 		if (correct) {

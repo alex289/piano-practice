@@ -30,6 +30,8 @@ test("attempt IDs fall back to getRandomValues outside secure contexts", (t) => 
 					scale: "Major",
 					chord: "Major",
 					inversion: "all",
+					chordDrill: "Across keyboard",
+					lick: "blues-shuffle",
 					direction: "Up",
 					octaves: 1,
 					pattern: "Quarter notes",

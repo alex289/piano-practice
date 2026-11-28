@@ -90,7 +90,7 @@ export function PracticeStage({
 		current &&
 		(hints
 			? current.notes.map(noteName).join("  ")
-			: settings.chordDrill !== "Single chord"
+			: settings.chordDrill !== "One register"
 				? `${noteName(current.notes[0])} in the bass`
 				: "");
 	const Icon =

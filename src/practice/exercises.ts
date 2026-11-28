@@ -37,7 +37,7 @@ export const inversions = [
 	"3rd inversion",
 ] as const;
 export const directions = ["Up & down", "Up", "Down"] as const;
-export const chordDrills = ["Across keyboard", "Chromatic", "Single chord"] as const;
+export const chordDrills = ["Across keyboard", "Chromatic", "One register"] as const;
 export const pianoLow = 21;
 export const pianoHigh = 108;
 
@@ -138,7 +138,7 @@ export function chordSteps(settings: Settings): ChordStep[] {
 	const { chord, chordDrill, direction, inversion, root } = settings;
 	const positions = inversion === "all" ? chords[chord].map((_, index) => index) : [inversion];
 	const center = 48 + root;
-	if (chordDrill === "Single chord") {
+	if (chordDrill === "One register") {
 		return positions.map((position) => chordVoicing(center, chord, position));
 	}
 	if (chordDrill === "Chromatic") {
@@ -227,7 +227,7 @@ export function detailFor(settings: Settings) {
 		case "chord":
 			const position =
 				settings.inversion === "all" ? "All inversions" : inversions[settings.inversion];
-			return settings.chordDrill === "Single chord"
+			return settings.chordDrill === "One register"
 				? position
 				: `${settings.chordDrill} · ${position} · ${settings.direction}`;
 		case "rhythm":

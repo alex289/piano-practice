@@ -39,7 +39,7 @@ export function Setup({
 	stop: () => void;
 }) {
 	return (
-		<aside className="min-w-0 rounded-xl border border-border bg-card [grid-area:setup] flex flex-col gap-4 p-5 max-[680px]:gap-3 max-[680px]:p-3">
+		<aside className="min-w-0 rounded-xl border border-border bg-card [grid-area:setup] flex flex-col gap-4 p-5 short-desktop:gap-3 short-desktop:py-3 max-[680px]:gap-3 max-[680px]:p-3">
 			<div className="flex items-center gap-2.5 text-[.96rem] font-semibold tracking-tight [&>svg]:text-brand">
 				<Settings2 size={18} />
 				<h2>Exercise setup</h2>

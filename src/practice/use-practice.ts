@@ -10,7 +10,7 @@ import {
 	type Exercise,
 	type Settings,
 } from "./exercises";
-import type { AttemptInput } from "./history";
+import { randomId, type AttemptInput } from "./history";
 
 type Feedback = { kind: "correct" | "wrong" | "timing" | "neutral"; text: string };
 type Run = {
@@ -86,7 +86,7 @@ export function usePractice(settings: Settings, onFinish: (attempt: AttemptInput
 			startAt = performance.now() + (4 * 60_000) / exerciseSettings.bpm + 100;
 		}
 		const run: Run = {
-			id: crypto.randomUUID?.() ?? "",
+			id: randomId(),
 			settings: exerciseSettings,
 			exercise: exerciseFor(exerciseSettings),
 			startAt,

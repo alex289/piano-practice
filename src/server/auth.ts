@@ -33,3 +33,24 @@ export function getAuth() {
 	}
 	return instance;
 }
+
+/**
+ * Reads the session and returns the cookies Better Auth wants to set. Better Auth
+ * extends active sessions in the database, so callers must forward these cookies
+ * or the browser will drop the session when the original cookie expires.
+ */
+export async function getSession(request: Request) {
+	const auth = getAuth();
+	if (!auth) {
+		return { session: null, headers: new Headers() };
+	}
+	const { response, headers } = await auth.api.getSession({
+		headers: request.headers,
+		returnHeaders: true,
+	});
+	const cookies = new Headers();
+	for (const cookie of headers.getSetCookie()) {
+		cookies.append("Set-Cookie", cookie);
+	}
+	return { session: response, headers: cookies };
+}

@@ -1,17 +1,43 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { desc, eq } from "drizzle-orm";
 import { attemptInput, settingsSchema } from "../../practice/history";
-import { appOrigin, getAuth, getAuthProviderId } from "../../server/auth";
+import { appOrigin, getAuthProviderId, getSession } from "../../server/auth";
 import { database } from "../../server/db";
 import { attempt } from "../../server/schema";
+
+const maxBodyBytes = 4096;
+
+function respond(status: number, headers: Headers) {
+	return new Response(null, { status, headers });
+}
+
+async function readJson(request: Request) {
+	const declared = Number(request.headers.get("content-length"));
+	if (declared > maxBodyBytes || !request.body) {
+		return undefined;
+	}
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	for await (const chunk of request.body) {
+		size += chunk.byteLength;
+		if (size > maxBodyBytes) {
+			return undefined;
+		}
+		chunks.push(chunk);
+	}
+	try {
+		return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+	} catch {
+		return undefined;
+	}
+}
 
 export const Route = createFileRoute("/api/practice")({
 	server: {
 		handlers: {
 			GET: async ({ request }) => {
-				const auth = getAuth();
-				const session = await auth?.api.getSession({ headers: request.headers });
-				const attempts = session
+				const { session, headers } = await getSession(request);
+				const rows = session
 					? database()
 							.db.select({
 								id: attempt.id,
@@ -27,42 +53,39 @@ export const Route = createFileRoute("/api/practice")({
 							.limit(20)
 							.all()
 					: [];
+				// Skip rows saved by an older release whose settings no longer validate.
+				const attempts = rows.flatMap((row) => {
+					const settings = settingsSchema.safeParse(row.settings);
+					return settings.success ? [{ ...row, settings: settings.data }] : [];
+				});
+				headers.set("Cache-Control", "private, no-store");
 				return Response.json(
 					{
 						authProviderId: getAuthProviderId(),
 						user: session ? { name: session.user.name } : null,
-						attempts: attempts.map((row) => ({
-							...row,
-							settings: settingsSchema.parse(row.settings),
-						})),
+						attempts,
 					},
-					{ headers: { "Cache-Control": "private, no-store" } },
+					{ headers },
 				);
 			},
 			POST: async ({ request }) => {
 				if (request.headers.get("origin") !== appOrigin) {
 					return new Response(null, { status: 403 });
 				}
-				const session = await getAuth()?.api.getSession({ headers: request.headers });
+				const { session, headers } = await getSession(request);
 				if (!session) {
-					return new Response(null, { status: 401 });
+					return respond(401, headers);
 				}
-				let input: unknown;
-				try {
-					input = await request.json();
-				} catch {
-					return new Response(null, { status: 400 });
-				}
-				const result = attemptInput.safeParse(input);
+				const result = attemptInput.safeParse(await readJson(request));
 				if (!result.success) {
-					return new Response(null, { status: 400 });
+					return respond(400, headers);
 				}
 				database()
 					.db.insert(attempt)
 					.values({ ...result.data, userId: session.user.id })
 					.onConflictDoNothing()
 					.run();
-				return new Response(null, { status: 204 });
+				return respond(204, headers);
 			},
 		},
 	},

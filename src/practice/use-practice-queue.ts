@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { type Settings } from "./exercises";
-import { settingsSchema } from "./history";
+import { randomId, settingsSchema } from "./history";
 
 export const queueLimit = 20;
 const storageKey = "piano-practice-queue";
@@ -39,8 +39,7 @@ export function usePracticeQueue() {
 
 	function add(settings: Settings) {
 		if (position === null && items.length < queueLimit) {
-			const id = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
-			save([...items, { id, settings }]);
+			save([...items, { id: randomId(), settings }]);
 		}
 	}
 

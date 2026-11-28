@@ -134,7 +134,7 @@ function PianoPractice() {
 	const exercise = practice.view?.exercise ?? planned;
 	const step = practice.view?.step ?? 0;
 	const currentChord = exercise.kind === "chords" ? exercise.steps[step] : undefined;
-	const rangeDrill = exercise.kind === "chords" && settings.chordDrill !== "Single chord";
+	const rangeDrill = exercise.kind === "chords" && settings.chordDrill !== "One register";
 	const bass =
 		exercise.kind === "chords"
 			? (currentChord ?? exercise.steps[exercise.steps.length - 1]).notes[0]

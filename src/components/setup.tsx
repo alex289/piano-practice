@@ -157,9 +157,7 @@ export function Setup({
 						}
 					>
 						{chordDrills.map((drill) => (
-							<option value={drill} key={drill}>
-								{drill === "Single chord" ? "One register" : drill}
-							</option>
+							<option key={drill}>{drill}</option>
 						))}
 					</Choice>
 					<div className="grid grid-cols-[1.4fr_1fr] gap-2">
@@ -179,7 +177,7 @@ export function Setup({
 								</option>
 							))}
 						</Choice>
-						{settings.chordDrill !== "Single chord" && (
+						{settings.chordDrill !== "One register" && (
 							<Choice
 								label="Direction"
 								value={settings.direction}

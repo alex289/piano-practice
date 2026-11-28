@@ -13,6 +13,10 @@ const env = {
 
 test("OIDC is optional and defaults to the generic callback", () => {
 	assert.equal(readOidcConfig({}), null);
+	assert.equal(
+		readOidcConfig({ OIDC_PROVIDER_ID: "oidc", OIDC_TOKEN_AUTH_METHOD: "client_secret_post" }),
+		null,
+	);
 	const config = readOidcConfig(env);
 	assert.equal(config.provider.providerId, "oidc");
 	assert.equal(config.provider.discoveryUrl, discovery);
@@ -34,16 +38,9 @@ test("OIDC token authentication obeys the provider client settings", () => {
 	assert.throws(() => readOidcConfig({ ...env, OIDC_CLIENT_SECRET: "" }));
 });
 
-test("legacy Pocket ID deployments retain their callback and account namespace", () => {
-	const legacy = {
-		POCKET_ID_DISCOVERY_URL: discovery,
-		POCKET_ID_CLIENT_ID: "piano-practice",
-		POCKET_ID_CLIENT_SECRET: "example",
-		BETTER_AUTH_SECRET: fakeSecret,
-	};
-	assert.deepEqual(
-		readOidcConfig(legacy),
-		readOidcConfig({ ...env, OIDC_PROVIDER_ID: "pocket-id" }),
-	);
-	assert.throws(() => readOidcConfig({ ...legacy, OIDC_CLIENT_ID: "incomplete-replacement" }));
+test("OIDC provider ID can be customized and incomplete config is rejected", () => {
+	const custom = readOidcConfig({ ...env, OIDC_PROVIDER_ID: "authentik" });
+	assert.equal(custom.provider.providerId, "authentik");
+	assert.throws(() => readOidcConfig({ ...env, OIDC_PROVIDER_ID: "Invalid/Id" }));
+	assert.throws(() => readOidcConfig({ OIDC_CLIENT_ID: "piano-practice" }));
 });

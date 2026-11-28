@@ -1,15 +1,14 @@
 export function readOidcConfig(env: NodeJS.ProcessEnv) {
-	const generic = Boolean(env.OIDC_DISCOVERY_URL || env.OIDC_CLIENT_ID || env.OIDC_CLIENT_SECRET);
-	const discoveryUrl = generic ? env.OIDC_DISCOVERY_URL : env.POCKET_ID_DISCOVERY_URL;
-	const clientId = generic ? env.OIDC_CLIENT_ID : env.POCKET_ID_CLIENT_ID;
-	const clientSecret = generic ? env.OIDC_CLIENT_SECRET : env.POCKET_ID_CLIENT_SECRET;
+	const discoveryUrl = env.OIDC_DISCOVERY_URL;
+	const clientId = env.OIDC_CLIENT_ID;
+	const clientSecret = env.OIDC_CLIENT_SECRET;
 	if (!discoveryUrl && !clientId && !clientSecret) {
 		return null;
 	}
 
 	const secret = env.BETTER_AUTH_SECRET;
-	const providerId = generic ? env.OIDC_PROVIDER_ID || "oidc" : "pocket-id";
-	const method = (generic && env.OIDC_TOKEN_AUTH_METHOD) || "client_secret_post";
+	const providerId = env.OIDC_PROVIDER_ID || "oidc";
+	const method = env.OIDC_TOKEN_AUTH_METHOD || "client_secret_post";
 
 	if (method !== "client_secret_basic" && method !== "client_secret_post" && method !== "none") {
 		throw new Error(

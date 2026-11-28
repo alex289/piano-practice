@@ -1,6 +1,6 @@
 FROM node:26-trixie-slim AS build
 WORKDIR /app
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # Bootstrap the version pinned in package.json.
 RUN npm install --global "pnpm@$(node -p 'require("./package.json").packageManager.split("@")[1]')"
 # The locked dependencies ship binaries for this platform.

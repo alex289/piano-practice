@@ -1,0 +1,3 @@
+# Vite and Drizzle use esbuild's platform package directly.
+allowBuilds:
+  esbuild: false

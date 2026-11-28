@@ -1,6 +1,14 @@
 {
-  "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "semi": false,
-  "singleQuote": true,
-  "ignorePatterns": ["src/routeTree.gen.ts", "drizzle/meta/**", "pnpm-lock.yaml"]
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"ignorePatterns": [
+		"**/routeTree.gen.ts",
+		"**/src/styles.css",
+		".tanstack/",
+		"dist/",
+		"data/",
+		".output/",
+		"drizzle/meta/**",
+		"pnpm-lock.yaml"
+	],
+	"useTabs": true
 }

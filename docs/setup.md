@@ -22,6 +22,16 @@ ssh -N -L 4187:127.0.0.1:4187 user@your-server
 
 The `practice-data` Docker volume stores accounts and attempt history. Back it up with the app stopped or use SQLite's online backup API. Migrations run automatically when the app opens the database.
 
+### Use a published image
+
+Once a [GitHub release](https://github.com/alex289/piano-practice/releases) is available, set `PIANO_IMAGE=ghcr.io/alex289/piano-practice:latest` in `.env`, then run:
+
+```sh
+docker compose up -d --pull always --no-build
+```
+
+Use the release number without the `v` to pin a version, for example `ghcr.io/alex289/piano-practice:0.1.0`. Updating the image reuses the existing `practice-data` volume.
+
 ### Optional OIDC single sign-on
 
 Piano Practice supports one configurable OpenID Connect provider per deployment, such as Pocket ID, Authentik, Keycloak, or Okta. Configure a provider client that supports discovery, signed ID tokens, the authorization code flow with PKCE, and an email claim. Use the provider to control which accounts may sign in.

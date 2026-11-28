@@ -1,7 +1,7 @@
 name: piano-practice
 services:
   app:
-    image: piano-practice:local
+    image: "${PIANO_IMAGE:-piano-practice:local}"
     build: .
     init: true
     restart: unless-stopped

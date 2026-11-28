@@ -1,5 +1,6 @@
 {
 	"name": "piano-practice",
+	"version": "0.0.0",
 	"private": true,
 	"license": "MIT",
 	"type": "module",
@@ -12,7 +13,8 @@
 		"db:generate": "drizzle-kit generate",
 		"lint": "oxlint --type-aware --deny-warnings",
 		"format": "oxfmt --write",
-		"format:check": "oxfmt --check"
+		"format:check": "oxfmt --check",
+		"changeset": "changeset"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",
@@ -31,6 +33,7 @@
 		"zod": "^4.0.0"
 	},
 	"devDependencies": {
+		"@changesets/cli": "^3.0.3",
 		"@tailwindcss/vite": "4.3.5",
 		"@types/better-sqlite3": "^7.6.0",
 		"@types/node": "^24.0.0",

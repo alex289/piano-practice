@@ -1,0 +1,49 @@
+# Setup and configuration
+
+## Playing an exercise
+
+On a Yamaha P-115, connect the **USB TO HOST** port to the computer running Chrome or Edge. For on-screen chord practice, select each note and click **Check chord**. With a MIDI piano or computer keyboard, press the notes together. Click **?** in the app to see keyboard shortcuts.
+
+## Self-hosting
+
+The container binds to loopback by default. Put an HTTPS reverse proxy in front of port `4187` and set `APP_URL` to the origin users will open. Web MIDI requires localhost or HTTPS. The browser reads and grades MIDI locally. The server stores summaries of completed signed-in attempts in SQLite.
+
+For private testing from another computer, forward the loopback port over SSH and open the same localhost URL in Chrome:
+
+```sh
+ssh -N -L 4187:127.0.0.1:4187 user@your-server
+```
+
+The `practice-data` Docker volume stores accounts and attempt history. Back it up with the app stopped or use SQLite's online backup API. Migrations run automatically when the app opens the database.
+
+### Optional OIDC single sign-on
+
+Piano Practice supports one configurable OpenID Connect provider per deployment, such as Pocket ID, Authentik, Keycloak, or Okta. Configure a provider client that supports discovery, signed ID tokens, the authorization code flow with PKCE, and an email claim. Use the provider to control which accounts may sign in.
+
+1. Copy `.env.example` to `.env` and set `APP_URL` to the exact origin, including any port.
+2. Register `<APP_URL>/api/auth/callback/oidc` as the client's redirect URI. If you change `OIDC_PROVIDER_ID`, use that value as the final path segment.
+3. Fill in the settings below and run `docker compose up -d`.
+
+| Setting                  | Value                                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `OIDC_DISCOVERY_URL`     | The provider's full discovery URL, commonly ending in `/.well-known/openid-configuration`.                 |
+| `OIDC_CLIENT_ID`         | The registered client's ID.                                                                                |
+| `OIDC_CLIENT_SECRET`     | The client secret. Leave blank for a public client configured with `none`.                                 |
+| `OIDC_PROVIDER_ID`       | Defaults to `oidc`. Keep it stable for an existing issuer and use a different slug when switching issuers. |
+| `OIDC_TOKEN_AUTH_METHOD` | `client_secret_post` (default), `client_secret_basic`, or `none` for a public client.                      |
+| `BETTER_AUTH_SECRET`     | A stable secret of at least 32 characters. Generate one with `openssl rand -hex 32`.                       |
+
+Leave the discovery URL and client credentials blank for guest-only mode. Existing deployments using `POCKET_ID_*` variables can keep their current configuration and `/api/auth/callback/pocket-id` URL. When migrating those settings to `OIDC_*`, set `OIDC_PROVIDER_ID=pocket-id` to retain existing account and callback identifiers.
+
+## Development
+
+Use Node.js 26 and the pnpm version pinned in `package.json`.
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm dev --host 127.0.0.1 --port 4187
+```
+
+The development command reads `.env` if present. The app uses TanStack Start, React, Tailwind CSS, Base UI, Better Auth, and SQLite through Drizzle. Nitro packages the production build as a standalone Node server that runs in Docker.
+
+See [Contributing](../CONTRIBUTING.md) for checks and testing, and [Security](../SECURITY.md) for private vulnerability reports.

@@ -1,3 +1,5 @@
+import { licks, type LickId } from "./licks.ts";
+
 export const roots = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"] as const;
 export const scales = {
 	Major: [0, 2, 4, 5, 7, 9, 11],
@@ -20,6 +22,7 @@ export const chords = {
 	"Major 7": [0, 4, 7, 11],
 	"Dominant 7": [0, 4, 7, 10],
 	"Minor 7": [0, 3, 7, 10],
+	"Half-diminished 7": [0, 3, 6, 10],
 } as const;
 export const patterns = {
 	"Quarter notes": [0, 1, 2, 3],
@@ -34,6 +37,15 @@ export const inversions = [
 	"3rd inversion",
 ] as const;
 export const directions = ["Up & down", "Up", "Down"] as const;
+export const chordDrills = ["Across keyboard", "Chromatic", "Single chord"] as const;
+export const pianoLow = 21;
+export const pianoHigh = 108;
+
+export type ChordStep = { root: number; inversion: number; notes: number[] };
+export type Exercise =
+	| { kind: "notes"; notes: number[] }
+	| { kind: "chords"; steps: ChordStep[] }
+	| { kind: "rhythm"; beats: number[] };
 
 export type Mode = "scale" | "chord" | "rhythm" | "lick";
 export type Scale = keyof typeof scales;
@@ -44,7 +56,9 @@ export type Settings = {
 	root: number;
 	scale: Scale;
 	chord: Chord;
-	inversion: number;
+	inversion: number | "all";
+	chordDrill: (typeof chordDrills)[number];
+	lick: LickId;
 	direction: (typeof directions)[number];
 	octaves: 1 | 2;
 	pattern: Pattern;
@@ -56,7 +70,9 @@ export const defaults: Settings = {
 	root: 0,
 	scale: "Major",
 	chord: "Major",
-	inversion: 0,
+	inversion: "all",
+	chordDrill: "Across keyboard",
+	lick: "blues-shuffle",
 	direction: "Up & down",
 	octaves: 1,
 	pattern: "Quarter notes",
@@ -70,15 +86,10 @@ export const noteName = (midi: number) => `${roots[pitchClass(midi)]}${Math.floo
 export function sequence(settings: Settings): number[] {
 	// Two octaves always fit the same three-octave practice keyboard.
 	const root = 48 + settings.root;
-	if (settings.mode === "chord") {
-		return chords[settings.chord]
-			.map((offset, i) => root + offset + (i < settings.inversion ? 12 : 0))
-			.sort((a, b) => a - b);
-	}
 	if (settings.mode === "lick") {
-		return [7, 10, 12, 15, 14, 12, 10, 7, 0].map((x) => root + x);
+		return licks[settings.lick].notes.map(([, semitones]) => root + semitones);
 	}
-	if (settings.mode === "rhythm") {
+	if (settings.mode !== "scale") {
 		return [];
 	}
 	const scale = scales[settings.scale];
@@ -103,12 +114,70 @@ export function sequence(settings: Settings): number[] {
 	return [...up, ...descending];
 }
 
-export function chordMatches(target: number[], played: Iterable<number>) {
+function inDirection<T>(ascending: T[], direction: Settings["direction"]) {
+	if (direction === "Up") {
+		return ascending;
+	}
+	const descending = [...ascending].reverse();
+	return direction === "Down" ? descending : [...ascending, ...descending.slice(1)];
+}
+
+export function chordVoicing(root: number, quality: Chord, inversion: number): ChordStep {
+	const intervals = chords[quality];
+	return {
+		root,
+		inversion,
+		notes: [
+			...intervals.slice(inversion).map((interval) => root + interval),
+			...intervals.slice(0, inversion).map((interval) => root + interval + 12),
+		],
+	};
+}
+
+export function chordSteps(settings: Settings): ChordStep[] {
+	const { chord, chordDrill, direction, inversion, root } = settings;
+	const positions = inversion === "all" ? chords[chord].map((_, index) => index) : [inversion];
+	const center = 48 + root;
+	if (chordDrill === "Single chord") {
+		return positions.map((position) => chordVoicing(center, chord, position));
+	}
+	if (chordDrill === "Chromatic") {
+		return positions.flatMap((position) =>
+			inDirection(
+				Array.from({ length: 12 }, (_, index) => chordVoicing(center + index, chord, position)),
+				direction,
+			),
+		);
+	}
+	const ascending: ChordStep[] = [];
+	for (let register = root; register <= pianoHigh; register += 12) {
+		for (const position of positions) {
+			const step = chordVoicing(register, chord, position);
+			if (step.notes[0] >= pianoLow && step.notes[step.notes.length - 1] <= pianoHigh) {
+				ascending.push(step);
+			}
+		}
+	}
+	return inDirection(ascending, direction);
+}
+
+export function exerciseFor(settings: Settings): Exercise {
+	switch (settings.mode) {
+		case "chord":
+			return { kind: "chords", steps: chordSteps(settings) };
+		case "rhythm":
+			return { kind: "rhythm", beats: beatsFor(settings) };
+		default:
+			return { kind: "notes", notes: sequence(settings) };
+	}
+}
+
+export function chordMatches(target: number[], played: Iterable<number>, exactBass = false) {
 	const notes = [...played].sort((a, b) => a - b);
 	const classes = new Set(notes.map(pitchClass));
 	return (
 		classes.size === target.length &&
-		pitchClass(notes[0]) === pitchClass(target[0]) &&
+		(exactBass ? notes[0] === target[0] : pitchClass(notes[0]) === pitchClass(target[0])) &&
 		target.every((note) => classes.has(pitchClass(note)))
 	);
 }
@@ -147,7 +216,7 @@ export function titleFor(settings: Settings) {
 		case "rhythm":
 			return settings.pattern;
 		case "lick":
-			return `${root} blues turnaround`;
+			return `${root} ${licks[settings.lick].name}`;
 	}
 }
 
@@ -156,11 +225,15 @@ export function detailFor(settings: Settings) {
 		case "scale":
 			return `${settings.direction} · ${settings.octaves} ${settings.octaves === 1 ? "octave" : "octaves"}`;
 		case "chord":
-			return inversions[settings.inversion];
+			const position =
+				settings.inversion === "all" ? "All inversions" : inversions[settings.inversion];
+			return settings.chordDrill === "Single chord"
+				? position
+				: `${settings.chordDrill} · ${position} · ${settings.direction}`;
 		case "rhythm":
 			return `${settings.bars} ${settings.bars === 1 ? "bar" : "bars"} · ${settings.bpm} BPM`;
 		case "lick":
-			return "Transposable blues phrase";
+			return licks[settings.lick].description;
 	}
 }
 

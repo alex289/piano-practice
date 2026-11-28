@@ -2,7 +2,13 @@
 
 ## Playing an exercise
 
-On a Yamaha P-115, connect the **USB TO HOST** port to the computer running Chrome or Edge. For on-screen chord practice, select each note and click **Check chord**. With a MIDI piano or computer keyboard, press the notes together. Click **?** in the app to see keyboard shortcuts.
+On a Yamaha P-115, connect the **USB TO HOST** port to the computer running Chrome or Edge. You can also play with the on-screen keys or your computer keyboard. Hover over controls to see their shortcuts, or press **?** for the shortcut list.
+
+- **Scales** — Use **Show whole scale** before starting to see the whole note sequence and highlight its keys.
+- **Chords** — **Across keyboard** moves through the selected inversions in every register that fits the 88-key range. **Chromatic** plays through all 12 roots for each selected inversion. Both check the octave of the bass note. **One register** accepts the right inversion in any octave. Play each chord together, or select the notes on-screen and click **Check chord**.
+- **Licks** — Choose a phrase, change its root to transpose it, and use **Listen** to hear its phrasing at the current tempo.
+- **Queue** — Use **Add to queue** in Exercise setup, then **Start queue**. Advance from the results screen with **Next exercise** or turn on auto-advance. The list stays in this browser.
+- **Backing** — Pick a bass groove or bass and chords and set the volume. It plays while you practice at the displayed BPM. The metronome can be switched independently.
 
 ## Self-hosting
 

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { desc, eq } from "drizzle-orm";
-import { attemptInput } from "../../practice/history";
+import { attemptInput, settingsSchema } from "../../practice/history";
 import { appOrigin, getAuth, getAuthProviderId } from "../../server/auth";
 import { database } from "../../server/db";
 import { attempt } from "../../server/schema";
@@ -31,7 +31,10 @@ export const Route = createFileRoute("/api/practice")({
 					{
 						authProviderId: getAuthProviderId(),
 						user: session ? { name: session.user.name } : null,
-						attempts,
+						attempts: attempts.map((row) => ({
+							...row,
+							settings: settingsSchema.parse(row.settings),
+						})),
 					},
 					{ headers: { "Cache-Control": "private, no-store" } },
 				);

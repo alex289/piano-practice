@@ -10,7 +10,7 @@ Self-hosted piano practice with USB MIDI and instant feedback.<br><br>
 <img src=".github/demo.png" width="820" alt="A C major scale in progress, with the next note highlighted on the piano keyboard">
 </div>
 
-Practice scales and modes, chord inversions, rhythm with a metronome, and a transposable blues lick. Play on a USB MIDI piano, click the on-screen keys, or use your computer keyboard.
+Preview scales, practice inversions across the keyboard or chromatically, and learn transposable jazz and blues licks by ear. Build a practice queue, or play with a metronome and optional bass and chord backing. Use a USB MIDI piano, the on-screen keys, or your computer keyboard.
 
 ## Quick start
 

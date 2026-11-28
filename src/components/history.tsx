@@ -1,4 +1,4 @@
-import { Clock3, History as HistoryIcon, LockKeyhole, LogIn } from "lucide-react";
+import { Clock3, LockKeyhole, LogIn } from "lucide-react";
 import { useState } from "react";
 import type { History } from "../practice/history";
 import { accuracy, detailFor, titleFor, type Settings } from "../practice/exercises";
@@ -28,11 +28,7 @@ export function HistoryPanel({
 		(attempt) => filter === "all" || filter === attempt.settings.mode,
 	);
 	return (
-		<aside className="min-w-0 rounded-xl border border-border bg-card [grid-area:history] p-5 max-[680px]:p-3">
-			<div className="flex items-center gap-2.5 text-[.96rem] font-semibold tracking-tight [&>svg]:text-brand">
-				<HistoryIcon size={18} />
-				<h2>Recent attempts</h2>
-			</div>
+		<>
 			{error && (
 				<div
 					className="mt-4 grid justify-items-start gap-1.5 text-sm leading-relaxed text-muted-foreground"
@@ -121,6 +117,6 @@ export function HistoryPanel({
 					</ul>
 				</>
 			)}
-		</aside>
+		</>
 	);
 }

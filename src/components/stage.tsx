@@ -1,48 +1,82 @@
-import { Check, CheckCircle2, CircleAlert, Flag, RotateCcw, Timer } from "lucide-react";
+import {
+	Check,
+	CheckCircle2,
+	CircleAlert,
+	Flag,
+	Headphones,
+	ListMusic,
+	RotateCcw,
+	Square,
+	Timer,
+} from "lucide-react";
 import { useEffect, useRef } from "react";
 import {
 	accuracy,
-	beatsFor,
 	detailFor,
 	noteName,
-	sequence,
+	inversions,
+	pitchClass,
+	roots,
+	type Exercise,
 	titleFor,
 	type Settings,
 } from "../practice/exercises";
 import type { usePractice } from "../practice/use-practice";
 import { elapsed } from "./history";
 import { Button } from "./ui/button";
+import { Shortcut } from "./ui/shortcut";
 
 export function PracticeStage({
 	settings,
 	practice,
+	exercise,
 	hints,
 	beat,
 	nextRoot,
+	nextExercise,
+	repeat,
+	autoAdvance,
+	scalePreview,
+	toggleScalePreview,
+	lickPreview,
+	listen,
 }: {
 	settings: Settings;
 	practice: ReturnType<typeof usePractice>;
+	exercise: Exercise;
 	hints: boolean;
 	beat: number;
 	nextRoot: () => void;
+	nextExercise: (() => void) | null;
+	repeat: () => void;
+	autoAdvance: boolean;
+	scalePreview: boolean;
+	toggleScalePreview: () => void;
+	lickPreview: { status: "idle" | "loading" | "playing" | "unavailable"; noteIndex: number };
+	listen: () => void;
 }) {
 	const { view, phase, clock, feedback, checkSelected, selected } = practice;
-	const rhythm = settings.mode === "rhythm";
-	const chord = settings.mode === "chord";
-	const notes = sequence(settings);
-	const beats = rhythm ? beatsFor(settings) : [];
+	const rhythm = exercise.kind === "rhythm";
+	const chord = exercise.kind === "chords";
+	const notes = exercise.kind === "notes" ? exercise.notes : [];
+	const beats = exercise.kind === "rhythm" ? exercise.beats : [];
+	const chordSteps = exercise.kind === "chords" ? exercise.steps : [];
 	const elapsedMs = view ? Math.max(0, clock - view.startAt) : 0;
 	const beatPosition = elapsedMs / (60_000 / settings.bpm);
 	const countingIn = rhythm && phase === "active" && view && clock < view.startAt;
-	const total = rhythm ? beats.length : chord ? 1 : notes.length;
-	const current = rhythm
-		? beats.findIndex((_, i) => !(i in (view?.graded ?? {})))
-		: (view?.step ?? 0);
+	const total = rhythm ? beats.length : chord ? chordSteps.length : notes.length;
+	const completed = view?.step ?? 0;
+	const current = chordSteps[completed];
+	const canPreview = phase !== "active" && !practice.pending;
+	const listening = lickPreview.status === "playing" || lickPreview.status === "loading";
+	const previewStep = canPreview && listening ? lickPreview.noteIndex : -1;
+	const focusStep = listening ? previewStep : completed;
+	const showNotes = hints || scalePreview || listening;
 	const score = accuracy(view?.correct ?? 0, view?.mistakes ?? 0);
 	const row = useRef<HTMLDivElement>(null);
 	const activeStep = useRef<HTMLSpanElement>(null);
 	useEffect(() => {
-		if (!activeStep.current || !row.current || phase !== "active") {
+		if (!activeStep.current || !row.current || (phase !== "active" && !listening)) {
 			return;
 		}
 		const left =
@@ -50,14 +84,26 @@ export function PracticeStage({
 			activeStep.current.offsetWidth / 2 -
 			row.current.clientWidth / 2;
 		row.current.scrollTo({ left, behavior: "auto" });
-	}, [current, phase]);
+	}, [focusStep, phase, listening]);
 
+	const chordGuidance =
+		current &&
+		(hints
+			? current.notes.map(noteName).join("  ")
+			: settings.chordDrill !== "Single chord"
+				? `${noteName(current.notes[0])} in the bass`
+				: "");
 	const Icon =
 		feedback.kind === "correct" ? Check : feedback.kind === "neutral" ? Flag : CircleAlert;
-	let target = hints && notes[current] !== undefined ? noteName(notes[current]) : "Play next note";
-	if (chord) {
+	let target =
+		showNotes && notes[focusStep] !== undefined ? noteName(notes[focusStep]) : "Play next note";
+	if (current) {
+		target = `${roots[pitchClass(current.root)]} ${settings.chord}`;
+	}
+	if (scalePreview) {
 		target = titleFor(settings);
 	}
+
 	if (rhythm) {
 		target = countingIn
 			? beat >= 0
@@ -69,14 +115,51 @@ export function PracticeStage({
 	}
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="mt-2 flex items-start justify-between gap-2">
+			<div className="mt-2 flex flex-wrap items-start justify-between gap-2">
 				<div>
 					<h2 className="text-xl leading-tight font-bold tracking-tight">{titleFor(settings)}</h2>
 					<p className="mt-0.5 text-sm text-muted-foreground">{detailFor(settings)}</p>
 				</div>
-				<span className="rounded-md border border-border px-2 py-1 whitespace-nowrap font-mono text-xs text-muted-foreground tabular-nums">
-					{view ? (rhythm ? Object.keys(view.graded).length : view.step) : 0} / {total}
-				</span>
+				<div className="flex items-center gap-2">
+					{settings.mode === "scale" && phase === "idle" && !practice.pending && (
+						<Shortcut
+							label="Toggle the whole-scale preview"
+							keys="V"
+							trigger={
+								<Button
+									size="sm"
+									variant="outline"
+									aria-pressed={scalePreview}
+									onClick={toggleScalePreview}
+								>
+									{scalePreview ? "Hide scale" : "Show whole scale"}
+								</Button>
+							}
+						/>
+					)}
+					{settings.mode === "lick" && canPreview && (
+						<Shortcut
+							label={listening ? "Stop lick preview" : "Hear the lick at this tempo"}
+							keys="L"
+							trigger={
+								<Button size="sm" variant="outline" onClick={listen}>
+									{listening ? (
+										<>
+											<Square /> Stop preview
+										</>
+									) : (
+										<>
+											<Headphones /> Listen
+										</>
+									)}
+								</Button>
+							}
+						/>
+					)}
+					<span className="rounded-md border border-border px-2 py-1 whitespace-nowrap font-mono text-xs text-muted-foreground tabular-nums">
+						{view ? (rhythm ? Object.keys(view.graded).length : view.step) : 0} / {total}
+					</span>
+				</div>
 			</div>
 			<div
 				className="flex min-h-[168px] flex-col items-center justify-center rounded-xl border border-brand/30 bg-radial-[at_top] from-target to-card px-3 py-4 text-center data-[summary=true]:border-success/35 max-[680px]:min-h-[140px]"
@@ -95,16 +178,43 @@ export function PracticeStage({
 							{view?.correct} correct · {view?.mistakes}{" "}
 							{view?.mistakes === 1 ? "mistake" : "mistakes"}
 						</p>
-						<div className="mt-2.5 flex gap-2">
-							<Button size="sm" onClick={() => void practice.start()}>
-								<RotateCcw /> Again
-							</Button>
-							{!rhythm && (
-								<Button size="sm" variant="outline" onClick={nextRoot}>
-									Next root
-								</Button>
+						<div className="mt-2.5 flex flex-wrap justify-center gap-2">
+							<Shortcut
+								label="Repeat exercise"
+								keys="Enter"
+								trigger={
+									<Button size="sm" onClick={repeat}>
+										<RotateCcw /> Again
+									</Button>
+								}
+							/>
+							{nextExercise ? (
+								<Shortcut
+									label="Advance in the practice queue"
+									keys="N"
+									trigger={
+										<Button size="sm" variant="outline" onClick={nextExercise}>
+											<ListMusic /> Next exercise
+										</Button>
+									}
+								/>
+							) : (
+								!rhythm && (
+									<Shortcut
+										label="Change to the next root"
+										keys="N"
+										trigger={
+											<Button size="sm" variant="outline" onClick={nextRoot}>
+												Next root
+											</Button>
+										}
+									/>
+								)
 							)}
 						</div>
+						{autoAdvance && nextExercise && (
+							<p className="mt-1.5 text-xs text-muted-foreground">Advancing in a moment…</p>
+						)}
 					</>
 				) : (
 					<>
@@ -117,7 +227,11 @@ export function PracticeStage({
 										: phase === "active"
 											? "Current bar"
 											: "Rhythm drill"
-									: "Next note"}
+									: scalePreview
+										? "Scale preview"
+										: listening
+											? "Lick preview"
+											: "Next note"}
 						</span>
 						<strong
 							className="my-1 font-mono text-[clamp(2.7rem,5vw,4rem)] leading-[1.12] font-semibold -tracking-[.08em] tabular-nums data-[compact=true]:text-[clamp(1.65rem,3vw,2.8rem)] data-[compact=true]:-tracking-[.055em]"
@@ -126,13 +240,17 @@ export function PracticeStage({
 							{target}
 						</strong>
 						<p className="mt-0.5 text-sm text-muted-foreground">
-							{chord
-								? `${detailFor(settings)}${hints ? ` · ${notes.map(noteName).join("  ")}` : ""}`
+							{current
+								? `${inversions[current.inversion]}${chordGuidance ? ` · ${chordGuidance}` : ""}`
 								: rhythm
 									? "Play any key on the marked beats"
-									: hints
-										? "Match the highlighted key"
-										: "Keyboard hints are off"}
+									: scalePreview
+										? "The full note sequence is shown below"
+										: listening
+											? "Listen to the phrasing"
+											: hints
+												? "Match the highlighted key"
+												: "Keyboard hints are off"}
 						</p>
 						{chord && phase === "active" && selected.length > 0 && (
 							<Button className="mt-2.5" size="sm" onClick={checkSelected}>
@@ -191,22 +309,37 @@ export function PracticeStage({
 				</div>
 			) : (
 				<div
-					className="relative flex min-h-10 items-center gap-1.5 overflow-auto px-px py-1 font-mono tabular-nums [scrollbar-width:thin]"
+					className="relative flex min-h-10 items-center gap-1.5 overflow-auto px-px py-1 font-mono tabular-nums [scrollbar-width:thin] data-[wrap=true]:flex-wrap"
+					data-wrap={scalePreview}
 					ref={row}
-					aria-label={chord ? "Chord tones" : "Note sequence"}
+					aria-label={chord ? "Chord sequence" : "Note sequence"}
 				>
-					{notes.map((note, i) => {
-						const done = chord ? phase === "complete" : i < current;
-						const next = !done && (chord || i === current);
+					{(chord ? chordSteps : notes).map((item, index) => {
+						const done = phase === "complete" || index < completed;
+						const next =
+							!scalePreview && (listening ? index === previewStep : !done && index === completed);
+						let label = "•";
+						if (typeof item !== "number") {
+							const root = roots[pitchClass(item.root)];
+							label =
+								settings.chordDrill === "Chromatic"
+									? root
+									: ["Root", "1st", "2nd", "3rd"][item.inversion];
+							if (hints) {
+								label = `${label} · ${noteName(item.notes[0])}`;
+							}
+						} else if (showNotes || done) {
+							label = noteName(item);
+						}
 						return (
 							<span
-								key={i}
-								ref={next && (!chord || i === 0) ? activeStep : undefined}
+								key={index}
+								ref={next ? activeStep : undefined}
 								className="inline-flex min-w-9 shrink-0 items-center justify-center gap-0.5 rounded-sm border border-transparent bg-muted px-2 py-1 text-xs text-muted-foreground data-[state=next]:border-brand data-[state=next]:bg-brand-soft data-[state=next]:text-brand data-[state=done]:text-success"
-								data-state={done ? "done" : next ? "next" : undefined}
+								data-state={next ? "next" : done ? "done" : undefined}
 							>
-								{done && <Check size={13} />}
-								{hints || done ? noteName(note) : "•"}
+								{done && !listening && <Check size={13} />}
+								{label}
 							</span>
 						);
 					})}
@@ -217,7 +350,10 @@ export function PracticeStage({
 				role="status"
 				data-grade={feedback.kind}
 			>
-				<Icon size={17} /> {feedback.text}
+				<Icon size={17} />{" "}
+				{lickPreview.status === "unavailable"
+					? "Lick preview audio is unavailable."
+					: feedback.text}
 			</div>
 			<div className="grid grid-cols-3 gap-2 [&>div]:flex [&>div]:flex-col [&>div]:gap-1 [&>div]:rounded-md [&>div]:border [&>div]:border-border [&>div]:bg-background [&>div]:px-2.5 [&>div]:py-2 [&_span]:flex [&_span]:items-center [&_span]:gap-1 [&_span]:text-xs [&_span]:text-muted-foreground [&_strong]:font-mono [&_strong]:font-semibold [&_strong]:tabular-nums">
 				<div>

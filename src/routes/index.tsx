@@ -311,7 +311,7 @@ function PianoPractice() {
 	return (
 		<>
 			<header className="border-b border-border bg-card">
-				<div className="mx-auto flex min-h-[70px] max-w-[1490px] items-center justify-between gap-4 px-6 py-3 short-desktop:min-h-14 short-desktop:py-2 max-[680px]:flex-col max-[680px]:items-start max-[680px]:gap-2 max-[680px]:px-3.5 max-[680px]:py-2.5">
+				<div className="mx-auto flex min-h-[70px] max-w-[1490px] items-center justify-between gap-4 px-6 py-3 max-[680px]:flex-col max-[680px]:items-start max-[680px]:gap-2 max-[680px]:px-3.5 max-[680px]:py-2.5">
 					<div className="flex shrink-0 items-center gap-3">
 						<img src="/logo.png" alt="" width={40} height={40} />
 						<h1 className="text-lg font-semibold tracking-tight">Piano Practice</h1>
@@ -444,7 +444,7 @@ function PianoPractice() {
 					</div>
 				</div>
 			</header>
-			<main className="mx-auto max-w-[1490px] px-6 pt-6 pb-8 short-desktop:py-2 max-[680px]:px-3 max-[680px]:pt-3 max-[680px]:pb-6">
+			<main className="mx-auto max-w-[1490px] px-6 pt-6 pb-8 max-[680px]:px-3 max-[680px]:pt-3 max-[680px]:pb-6">
 				{showHelp && (
 					<section
 						className="min-w-0 rounded-xl border border-border bg-card mb-3 flex flex-wrap items-center gap-3 px-3 py-2 text-sm text-muted-foreground"
@@ -471,7 +471,7 @@ function PianoPractice() {
 						</Button>
 					</section>
 				)}
-				<div className="grid grid-cols-[minmax(228px,.91fr)_minmax(0,2.04fr)_minmax(231px,.91fr)] gap-4 short-desktop:gap-2.5 [grid-template-areas:'setup_stage_history'_'keyboard_keyboard_keyboard'] max-[1100px]:grid-cols-[minmax(210px,1fr)_minmax(0,2.5fr)] max-[1100px]:[grid-template-areas:'setup_stage'_'keyboard_keyboard'_'history_history'] max-[680px]:grid-cols-1 max-[680px]:gap-2.5 max-[680px]:[grid-template-areas:'setup'_'stage'_'keyboard'_'history']">
+				<div className="grid grid-cols-[minmax(228px,.91fr)_minmax(0,2.04fr)_minmax(231px,.91fr)] gap-4 [grid-template-areas:'setup_stage_history'_'keyboard_keyboard_keyboard'] max-[1100px]:grid-cols-[minmax(210px,1fr)_minmax(0,2.5fr)] max-[1100px]:[grid-template-areas:'setup_stage'_'keyboard_keyboard'_'history_history'] max-[680px]:grid-cols-1 max-[680px]:gap-2.5 max-[680px]:[grid-template-areas:'setup'_'stage'_'keyboard'_'history']">
 					<Setup
 						settings={settings}
 						active={active}
@@ -481,7 +481,7 @@ function PianoPractice() {
 						stop={() => practice.stop()}
 					/>
 					<section
-						className="min-w-0 rounded-xl border border-border bg-card [grid-area:stage] px-5 py-4 short-desktop:py-3 max-[680px]:p-3"
+						className="min-w-0 rounded-xl border border-border bg-card [grid-area:stage] px-5 py-4 max-[680px]:p-3"
 						aria-label="Practice"
 					>
 						<Tabs value={settings.mode} onValueChange={(value) => update({ mode: value as Mode })}>

@@ -38,10 +38,10 @@ type Props = {
 export function Keyboard(props: Props) {
 	return (
 		<section
-			className="min-w-0 rounded-xl border border-border bg-card [grid-area:keyboard] px-4 pt-4 pb-3 short-desktop:py-2 max-[680px]:p-3"
+			className="min-w-0 rounded-xl border border-border bg-card [grid-area:keyboard] px-4 pt-4 pb-3 max-[680px]:p-3"
 			aria-label="Practice keyboard"
 		>
-			<div className="mb-2 flex flex-wrap short-desktop:mb-1 items-center justify-between gap-1.5">
+			<div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
 				<div className="flex items-center gap-2.5 text-[.96rem] font-semibold tracking-tight [&>svg]:text-brand">
 					<KeyboardMusic size={19} />
 					<h2>Keyboard</h2>
@@ -81,7 +81,7 @@ export function Keyboard(props: Props) {
 				</div>
 			</div>
 			<div className="overflow-x-auto pt-1 pb-1 [scrollbar-width:thin]">
-				<div className="relative h-[clamp(123px,15vw,189px)] min-w-[660px] touch-pan-x short-desktop:h-[clamp(92px,14dvh,132px)] [--white:calc(100%/22)] max-[680px]:h-[135px] max-[680px]:min-w-[552px]">
+				<div className="relative h-[clamp(123px,15vw,189px)] min-w-[660px] touch-pan-x [--white:calc(100%/22)] max-[680px]:h-[135px] max-[680px]:min-w-[552px]">
 					{keys.map(({ offset, black, position }) => {
 						const note = (props.octave + 1) * 12 + offset;
 						const label = noteName(note);

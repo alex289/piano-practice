@@ -68,8 +68,8 @@ export function PracticeStage({
 				: "Ready";
 	}
 	return (
-		<div className="flex flex-col gap-3 short-desktop:gap-2">
-			<div className="mt-2 flex items-start short-desktop:mt-0 justify-between gap-2">
+		<div className="flex flex-col gap-3">
+			<div className="mt-2 flex items-start justify-between gap-2">
 				<div>
 					<h2 className="text-xl leading-tight font-bold tracking-tight">{titleFor(settings)}</h2>
 					<p className="mt-0.5 text-sm text-muted-foreground">{detailFor(settings)}</p>
@@ -79,23 +79,23 @@ export function PracticeStage({
 				</span>
 			</div>
 			<div
-				className="flex min-h-[168px] flex-col items-center justify-center rounded-xl border border-brand/30 bg-radial-[at_top] from-target to-card px-3 py-4 text-center data-[summary=true]:border-success/35 short-desktop:min-h-32 short-desktop:py-2 max-[680px]:min-h-[140px]"
+				className="flex min-h-[168px] flex-col items-center justify-center rounded-xl border border-brand/30 bg-radial-[at_top] from-target to-card px-3 py-4 text-center data-[summary=true]:border-success/35 max-[680px]:min-h-[140px]"
 				data-summary={phase === "complete"}
 			>
 				{phase === "complete" ? (
 					<>
-						<CheckCircle2 className="mb-1 text-success short-desktop:hidden" size={24} />
+						<CheckCircle2 className="mb-1 text-success" size={24} />
 						<span className="text-xs font-semibold tracking-widest text-brand uppercase">
 							Exercise complete
 						</span>
-						<strong className="my-1 font-mono text-[clamp(2.7rem,5vw,4rem)] leading-[1.12] font-semibold -tracking-[.08em] tabular-nums data-[compact=true]:text-[clamp(1.65rem,3vw,2.8rem)] data-[compact=true]:-tracking-[.055em] short-desktop:text-[clamp(2.5rem,6dvh,3.5rem)] short-desktop:data-[compact=true]:text-3xl">
+						<strong className="my-1 font-mono text-[clamp(2.7rem,5vw,4rem)] leading-[1.12] font-semibold -tracking-[.08em] tabular-nums data-[compact=true]:text-[clamp(1.65rem,3vw,2.8rem)] data-[compact=true]:-tracking-[.055em]">
 							{score}%
 						</strong>
 						<p className="mt-0.5 text-sm text-muted-foreground">
 							{view?.correct} correct · {view?.mistakes}{" "}
 							{view?.mistakes === 1 ? "mistake" : "mistakes"}
 						</p>
-						<div className="mt-2.5 flex gap-2 short-desktop:mt-1.5">
+						<div className="mt-2.5 flex gap-2">
 							<Button size="sm" onClick={() => void practice.start()}>
 								<RotateCcw /> Again
 							</Button>
@@ -120,7 +120,7 @@ export function PracticeStage({
 									: "Next note"}
 						</span>
 						<strong
-							className="my-1 font-mono text-[clamp(2.7rem,5vw,4rem)] leading-[1.12] font-semibold -tracking-[.08em] tabular-nums data-[compact=true]:text-[clamp(1.65rem,3vw,2.8rem)] data-[compact=true]:-tracking-[.055em] short-desktop:text-[clamp(2.5rem,6dvh,3.5rem)] short-desktop:data-[compact=true]:text-3xl"
+							className="my-1 font-mono text-[clamp(2.7rem,5vw,4rem)] leading-[1.12] font-semibold -tracking-[.08em] tabular-nums data-[compact=true]:text-[clamp(1.65rem,3vw,2.8rem)] data-[compact=true]:-tracking-[.055em]"
 							data-compact={target.length > 6}
 						>
 							{target}
@@ -143,10 +143,7 @@ export function PracticeStage({
 				)}
 			</div>
 			{rhythm ? (
-				<div
-					className="grid gap-1 short-desktop:grid-cols-2 short-desktop:gap-x-3"
-					aria-label="Rhythm pattern"
-				>
+				<div className="grid gap-1" aria-label="Rhythm pattern">
 					{Array.from({ length: settings.bars }, (_, bar) => (
 						<div
 							className="grid grid-cols-[3.3rem_1fr] items-center text-xs text-muted-foreground"
@@ -158,7 +155,7 @@ export function PracticeStage({
 									const whole = bar * 4 + beatIndex;
 									return (
 										<div
-											className="min-h-8 short-desktop:min-h-7 rounded border border-transparent bg-muted px-1.5 py-0.5 font-mono tabular-nums data-[current=true]:border-brand data-[current=true]:bg-brand-soft"
+											className="min-h-8 rounded border border-transparent bg-muted px-1.5 py-0.5 font-mono tabular-nums data-[current=true]:border-brand data-[current=true]:bg-brand-soft"
 											key={whole}
 											data-current={
 												phase === "active" && !countingIn && Math.floor(beatPosition) === whole
@@ -194,7 +191,7 @@ export function PracticeStage({
 				</div>
 			) : (
 				<div
-					className="relative flex min-h-10 items-center short-desktop:min-h-8 gap-1.5 overflow-auto px-px py-1 font-mono tabular-nums [scrollbar-width:thin]"
+					className="relative flex min-h-10 items-center gap-1.5 overflow-auto px-px py-1 font-mono tabular-nums [scrollbar-width:thin]"
 					ref={row}
 					aria-label={chord ? "Chord tones" : "Note sequence"}
 				>
@@ -222,7 +219,7 @@ export function PracticeStage({
 			>
 				<Icon size={17} /> {feedback.text}
 			</div>
-			<div className="grid grid-cols-3 gap-2 [&>div]:flex [&>div]:flex-col [&>div]:gap-1 [&>div]:rounded-md [&>div]:border [&>div]:border-border [&>div]:bg-background [&>div]:px-2.5 [&>div]:py-2 short-desktop:[&>div]:py-1 [&_span]:flex [&_span]:items-center [&_span]:gap-1 [&_span]:text-xs [&_span]:text-muted-foreground [&_strong]:font-mono [&_strong]:font-semibold [&_strong]:tabular-nums">
+			<div className="grid grid-cols-3 gap-2 [&>div]:flex [&>div]:flex-col [&>div]:gap-1 [&>div]:rounded-md [&>div]:border [&>div]:border-border [&>div]:bg-background [&>div]:px-2.5 [&>div]:py-2 [&_span]:flex [&_span]:items-center [&_span]:gap-1 [&_span]:text-xs [&_span]:text-muted-foreground [&_strong]:font-mono [&_strong]:font-semibold [&_strong]:tabular-nums">
 				<div>
 					<span>Accuracy</span>
 					<strong>{view && (view.correct || view.mistakes) ? `${score}%` : "—"}</strong>

@@ -28,7 +28,7 @@ export function HistoryPanel({
 		(attempt) => filter === "all" || filter === attempt.settings.mode,
 	);
 	return (
-		<aside className="min-w-0 rounded-xl border border-border bg-card [grid-area:history] p-5 short-desktop:py-3 max-[680px]:p-3">
+		<aside className="min-w-0 rounded-xl border border-border bg-card [grid-area:history] p-5 max-[680px]:p-3">
 			<div className="flex items-center gap-2.5 text-[.96rem] font-semibold tracking-tight [&>svg]:text-brand">
 				<HistoryIcon size={18} />
 				<h2>Recent attempts</h2>
@@ -86,7 +86,7 @@ export function HistoryPanel({
 								: "No attempts in this category."}
 						</p>
 					)}
-					<ul className="mt-2 -mx-1 max-h-[345px] overflow-auto short-desktop:max-h-[30dvh]">
+					<ul className="mt-2 -mx-1 max-h-[345px] overflow-auto">
 						{rows?.map((row) => {
 							const score = accuracy(row.correct, row.mistakes);
 							return (

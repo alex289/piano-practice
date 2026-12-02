@@ -15,6 +15,7 @@ import {
 	isProgression,
 	rootName,
 	titleFor,
+	type Range,
 	type Settings,
 } from "../practice/exercises";
 import type { KeyProgress } from "../practice/progress";
@@ -108,6 +109,7 @@ function KeyGrid({ settings, keys }: { settings: Settings; keys: KeyProgress[] }
 export function HistoryPanel({
 	history,
 	settings,
+	range,
 	open,
 	keepLocal,
 	signIn,
@@ -115,6 +117,8 @@ export function HistoryPanel({
 }: {
 	history: ReturnType<typeof useHistory>;
 	settings: Settings;
+	/** The keyboard, since it decides how many octaves fit from each root. */
+	range: Range;
 	open: boolean;
 	keepLocal: boolean;
 	signIn: () => void;
@@ -133,7 +137,7 @@ export function HistoryPanel({
 		}
 		let cancelled = false;
 		void (async () => {
-			const result = await progress(settings);
+			const result = await progress(settings, range);
 			if (!cancelled) {
 				setKeys(result);
 			}
@@ -143,7 +147,7 @@ export function HistoryPanel({
 		};
 		// Refetch when the exercise or the stored attempts change.
 		// oxlint-disable-next-line react-hooks/exhaustive-deps
-	}, [open, showList, familyChanged, history.revision]);
+	}, [open, showList, familyChanged, range.low, range.high, history.revision]);
 
 	return (
 		<>

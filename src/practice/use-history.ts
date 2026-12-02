@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import type { Mode, Settings } from "./exercises";
+import type { Mode, Range, Settings } from "./exercises";
 import { attemptsToCsv, attemptsToJson } from "./export";
 import { attemptInput, type Attempt, type AttemptInput, type History } from "./history";
 import { progressByKey, type KeyProgress } from "./progress";
@@ -184,8 +184,8 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 
 	/** Sends unsaved attempts oldest first until the queue is empty or a request fails. */
 	const flush = useCallback(
-		async (id: string) => {
-			if (flushing.current) {
+		async function flush(id: string): Promise<void> {
+			if (flushing.current || owner.current !== id || !queue.current.length) {
 				return;
 			}
 			flushing.current = true;
@@ -199,6 +199,12 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 						headers: { "Content-Type": "application/json", "X-Practice-User": id },
 						body: JSON.stringify(attempt),
 					});
+					// The account changed while this request ran. The new account's flush takes over, and
+					// the old account's stored queue keeps this attempt, which is a no-op to save again.
+					if (owner.current !== id) {
+						stopped = true;
+						return;
+					}
 					if (response.status === 401) {
 						stopped = true;
 						setError("Your session ended. Sign in again to save your latest attempts.");
@@ -214,22 +220,25 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 						throw new Error(String(response.status));
 					}
 					saved++;
-					// The account changed while this request ran. Its stored queue keeps the attempt,
-					// which is a no-op to save again.
-					if (owner.current !== id) {
-						return;
-					}
 					storeUnsaved(
 						id,
 						queue.current.filter((item) => item.id !== attempt.id),
 					);
 				}
-				setError("");
+				if (saved) {
+					setError("");
+				}
 			} catch {
-				setError("Couldn’t save your latest attempts. They’ll be retried.");
+				if (owner.current === id) {
+					setError("Couldn’t save your latest attempts. They’ll be retried.");
+				}
 			} finally {
 				flushing.current = false;
-				if (saved && !stopped) {
+				const current = owner.current;
+				if (current !== null && current !== id) {
+					// A save for the previous account held the lock while the account changed.
+					void flush(current);
+				} else if (saved && !stopped) {
 					void refresh();
 				}
 			}
@@ -350,14 +359,23 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 			}
 			setLoadingMore(true);
 			const id = request.current;
+			const cursor = history.nextCursor;
 			try {
-				const page = await fetchPage(loadedFilter, history.nextCursor);
+				const page = await fetchPage(loadedFilter, cursor);
 				// A refresh or filter change since this request started makes the page stale.
 				if (id !== request.current) {
 					return;
 				}
+				// Another tab signed in a different account: start over from its first page.
+				if (page.user?.id !== owner.current) {
+					void refresh();
+					return;
+				}
+				// Only the page after the rows on screen is appended, never one from before a refresh.
 				setHistory((previous) =>
-					previous ? { ...page, attempts: [...previous.attempts, ...page.attempts] } : page,
+					previous?.nextCursor === cursor
+						? { ...page, attempts: [...previous.attempts, ...page.attempts] }
+						: previous,
 				);
 			} catch {
 				if (id === request.current) {
@@ -418,21 +436,25 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				setError("Too many attempts are waiting to be saved. Try again once they are saved.");
 				return;
 			}
-			if (!storeUnsaved(userId, next)) {
+			if (!write(unsavedKey(userId), next)) {
 				setError("Couldn’t prepare the guest attempts for upload. They are still in this browser.");
 				return;
 			}
+			storeUnsaved(userId, next);
 			updateLocal(() => []);
 			void flush(userId);
 		},
-		progress: async (settings: Settings): Promise<KeyProgress[] | null> => {
+		progress: async (settings: Settings, range: Range): Promise<KeyProgress[] | null> => {
 			if (!signedIn) {
-				return progressByKey(local, settings);
+				return progressByKey(local, settings, range);
 			}
 			try {
-				const response = await fetch(
-					`/api/practice/progress?settings=${encodeURIComponent(JSON.stringify(settings))}`,
-				);
+				const query = new URLSearchParams({
+					settings: JSON.stringify(settings),
+					low: String(range.low),
+					high: String(range.high),
+				});
+				const response = await fetch(`/api/practice/progress?${query}`);
 				if (!response.ok) {
 					return null;
 				}

@@ -748,7 +748,8 @@ function PianoPractice() {
 							toggleLoopPreview={() =>
 								updatePrefs((previous) => ({ loopPreview: !previous.loopPreview }))
 							}
-							start={again}
+							start={() => startExercise()}
+							restart={again}
 							stop={() => practice.stop()}
 							queue={
 								queue.position !== null
@@ -796,7 +797,8 @@ function PianoPractice() {
 				history={
 					<HistoryPanel
 						history={history}
-						settings={fitted}
+						settings={settings}
+						range={range}
 						open={sessionOpen && sessionTab === "history"}
 						keepLocal={prefs.localHistory}
 						signIn={() => void signIn()}

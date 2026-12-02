@@ -77,6 +77,7 @@ export function PracticeStage({
 	loopPreview,
 	toggleLoopPreview,
 	start,
+	restart,
 	stop,
 	queue,
 }: {
@@ -99,6 +100,8 @@ export function PracticeStage({
 	loopPreview: boolean;
 	toggleLoopPreview: () => void;
 	start: () => void;
+	/** Restarts the active run, or recalibrates during calibration. */
+	restart: () => void;
 	stop: () => void;
 	queue: {
 		position: number;
@@ -296,7 +299,12 @@ export function PracticeStage({
 							label="Restart exercise"
 							keys="R"
 							trigger={
-								<Button variant="outline" size="icon" onClick={start} aria-label="Restart practice">
+								<Button
+									variant="outline"
+									size="icon"
+									onClick={restart}
+									aria-label="Restart practice"
+								>
 									<RotateCcw />
 								</Button>
 							}

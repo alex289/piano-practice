@@ -62,6 +62,16 @@ function decodeCursor(value: string): Cursor | undefined {
 	return undefined;
 }
 
+const midiNote = z.coerce.number().int().min(0).max(127);
+const rangeQuery = z
+	.object({ low: midiNote.optional(), high: midiNote.optional() })
+	.refine(
+		({ low, high }) => (low === undefined) === (high === undefined) && (low ?? 0) < (high ?? 1),
+	)
+	.transform(({ low, high }) =>
+		low === undefined || high === undefined ? undefined : { low, high },
+	);
+
 function queryOf(request: Request) {
 	return Object.fromEntries(new URL(request.url).searchParams);
 }
@@ -268,15 +278,17 @@ export function createPracticeApi({ db, getSession, appOrigin, authProviderId }:
 		return Response.json(attemptsToJson(exported), { headers });
 	}
 
-	/** `GET /api/practice/progress?settings=<JSON>` */
+	/** `GET /api/practice/progress?settings=<JSON>[&low=<MIDI>&high=<MIDI>]`, the keyboard range. */
 	async function progress(request: Request) {
+		const query = queryOf(request);
 		let settings: Settings | undefined;
 		try {
-			settings = parseSettings(JSON.parse(queryOf(request).settings ?? ""));
+			settings = parseSettings(JSON.parse(query.settings ?? ""));
 		} catch {
 			settings = undefined;
 		}
-		if (!settings) {
+		const range = rangeQuery.safeParse(query);
+		if (!settings || !range.success) {
 			return empty(400);
 		}
 		const { session, headers } = await getSession(request);
@@ -287,7 +299,7 @@ export function createPracticeApi({ db, getSession, appOrigin, authProviderId }:
 			const saved = parseSettings(row.settings);
 			return saved ? [{ ...row, settings: saved }] : [];
 		});
-		const body: ProgressResponse = { keys: progressByKey(attempts, settings) };
+		const body: ProgressResponse = { keys: progressByKey(attempts, settings, range.data) };
 		return Response.json(body, { headers: noStore(headers) });
 	}
 

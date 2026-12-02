@@ -1,4 +1,4 @@
-import { accuracy, isProgression, type Settings } from "./exercises.ts";
+import { accuracy, fitSettings, isProgression, type Range, type Settings } from "./exercises.ts";
 import { settingsSchema, type AttemptInput } from "./history.ts";
 
 /** Progress in one key of an exercise family. */
@@ -59,12 +59,19 @@ export function familyKey(settings: Settings) {
 	return keyOf(normalize(settings));
 }
 
-/** Progress in each of the 12 keys, indexed by root pitch class, for the family of `settings`. */
+/**
+ * Progress in each of the 12 keys, indexed by root pitch class, for the family of `settings`.
+ * With a keyboard `range`, each key is matched as it was played there, since a smaller keyboard
+ * fits fewer octaves from some roots than others.
+ */
 export function progressByKey(
 	attempts: readonly Pick<AttemptInput, "settings" | "correct" | "mistakes">[],
 	settings: Settings,
+	range?: Range,
 ): KeyProgress[] {
-	const family = familyKey(settings);
+	const families = Array.from({ length: 12 }, (_, root) =>
+		familyKey(range ? fitSettings({ ...settings, root }, range) : settings),
+	);
 	const keys: KeyProgress[] = Array.from({ length: 12 }, (_, root) => ({
 		root,
 		attempts: 0,
@@ -74,7 +81,7 @@ export function progressByKey(
 	for (const attempt of attempts) {
 		const played = normalize(attempt.settings);
 		const entry = keys[played.root];
-		if (!entry || keyOf(played) !== family) {
+		if (!entry || keyOf(played) !== families[played.root]) {
 			continue;
 		}
 		const score = accuracy(attempt.correct, attempt.mistakes);

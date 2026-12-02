@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { defaults } from "../src/practice/exercises.ts";
+import { defaults, fitSettings, keyboardRanges } from "../src/practice/exercises.ts";
 import { familyKey, progressByKey } from "../src/practice/progress.ts";
 
 const attempt = (settings, correct = 10, mistakes = 0) => ({
@@ -60,4 +60,20 @@ test("progress has one entry per key with best accuracy and mastered tempo", () 
 test("progress treats an attempt with no notes as zero accuracy", () => {
 	const keys = progressByKey([attempt({ root: 2 }, 0, 0)], defaults);
 	assert.deepEqual(keys[2], { root: 2, attempts: 1, bestAccuracy: 0, bestBpm: null });
+});
+
+test("on a small keyboard each key is matched as it fits there", () => {
+	const range = keyboardRanges["49 keys"];
+	const requested = { ...defaults, mode: "scale", scale: "Major", octaves: 4 };
+	const played = Array.from({ length: 12 }, (_, root) => ({
+		settings: fitSettings({ ...requested, root }, range),
+		correct: 10,
+		mistakes: 0,
+	}));
+	// C fits four octaves on C2–C6, the other keys only three.
+	assert.equal(played[0].settings.octaves, 4);
+	assert.equal(played[7].settings.octaves, 3);
+	const keys = progressByKey(played, requested, range);
+	assert.ok(keys.every((key) => key.bestAccuracy === 100));
+	assert.equal(progressByKey(played, requested).filter((key) => key.attempts).length, 1);
 });

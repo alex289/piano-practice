@@ -347,6 +347,10 @@ test("progress summarizes each key for the exercise family", async () => {
 	assert.deepEqual(keys[5], { root: 5, attempts: 0, bestAccuracy: null, bestBpm: null });
 
 	assert.equal((await progress(`settings=${settings}`, null)).status, 401);
+	// A keyboard range is optional, but both ends must be valid when given.
+	assert.equal((await progress(`settings=${settings}&low=36&high=84`)).status, 200);
+	assert.equal((await progress(`settings=${settings}&low=36`)).status, 400);
+	assert.equal((await progress(`settings=${settings}&low=84&high=36`)).status, 400);
 	assert.equal((await progress("")).status, 400);
 	assert.equal((await progress("settings=%7B")).status, 400);
 	assert.equal(

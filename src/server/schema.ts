@@ -6,7 +6,7 @@ import {
 	text,
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-import type { Settings } from "../practice/exercises";
+import type { Settings } from "../practice/exercises.ts";
 
 const date = (column: string) => integer(column, { mode: "timestamp_ms" });
 const createdAt = () =>

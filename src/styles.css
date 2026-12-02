@@ -61,6 +61,27 @@
   --timing: #ffd08c;
   --target-bg: #1d1b32;
   --radius: 0.75rem;
+  /* Piano keys look the same in both themes, so their colors live outside the theme switch. */
+  --key-white-from: #e7e6f0;
+  --key-white-to: #ffffff;
+  --key-white-edge: #8c8b9b;
+  --key-white-shadow: #d6d3e2;
+  --key-white-ink: #44445e;
+  --key-black-from: #323142;
+  --key-black-to: #161620;
+  --key-black-edge: #10101b;
+  --key-black-ink: #eeeeff;
+  --key-target: #ada8ff;
+  --key-target-ink: #212055;
+  --key-target-ring: #7166fa;
+  --key-preview: #d4d1ff;
+  --key-preview-ink: #29235e;
+  --key-held: #8580ea;
+  --key-held-ink: #151139;
+  --key-correct: #7ae8b8;
+  --key-correct-ink: #09352b;
+  --key-wrong: #ff9bb1;
+  --key-wrong-ink: #49182a;
 }
 :root[data-theme='light'] {
   color-scheme: light;

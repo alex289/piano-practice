@@ -1,4 +1,4 @@
-import { Ellipsis, Keyboard, LogIn, LogOut, Moon, Sun } from "lucide-react";
+import { Ellipsis, Keyboard, LogIn, LogOut, Moon, Settings2, Sun } from "lucide-react";
 import { Button } from "./ui/button";
 import {
 	DropdownMenu,
@@ -15,6 +15,7 @@ export function AppMenu({
 	light,
 	toggleTheme,
 	showShortcuts,
+	showPreferences,
 	user,
 	canSignIn,
 	signIn,
@@ -23,6 +24,7 @@ export function AppMenu({
 	light: boolean;
 	toggleTheme: () => void;
 	showShortcuts: () => void;
+	showPreferences: () => void;
 	user: { name: string } | null | undefined;
 	canSignIn: boolean;
 	signIn: () => void;
@@ -67,6 +69,11 @@ export function AppMenu({
 					<DropdownMenuItem onClick={toggleTheme}>
 						{light ? <Moon /> : <Sun />}
 						{light ? "Dark theme" : "Light theme"}
+					</DropdownMenuItem>
+					<DropdownMenuItem onClick={showPreferences}>
+						<Settings2 />
+						Preferences
+						<DropdownMenuShortcut>,</DropdownMenuShortcut>
 					</DropdownMenuItem>
 					<DropdownMenuItem onClick={showShortcuts}>
 						<Keyboard />

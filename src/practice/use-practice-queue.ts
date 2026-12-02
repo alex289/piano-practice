@@ -3,7 +3,7 @@ import { z } from "zod";
 import { type Settings } from "./exercises";
 import { randomId, settingsSchema } from "./history";
 
-export const queueLimit = 20;
+export const queueLimit = 48;
 const storageKey = "piano-practice-queue";
 const savedQueue = z.array(z.object({ id: z.string(), settings: settingsSchema })).max(queueLimit);
 
@@ -37,10 +37,13 @@ export function usePracticeQueue() {
 		}
 	}
 
-	function add(settings: Settings) {
-		if (position === null && items.length < queueLimit) {
-			save([...items, { id: randomId(), settings }]);
+	/** Appends exercises if they all fit. Returns whether they were added. */
+	function add(...entries: Settings[]) {
+		if (position !== null || items.length + entries.length > queueLimit) {
+			return false;
 		}
+		save([...items, ...entries.map((settings) => ({ id: randomId(), settings }))]);
+		return true;
 	}
 
 	function move(index: number, offset: -1 | 1) {
@@ -59,5 +62,11 @@ export function usePracticeQueue() {
 		}
 	}
 
-	return { items, position, setPosition, add, move, remove };
+	function clear() {
+		if (position === null) {
+			save([]);
+		}
+	}
+
+	return { items, position, setPosition, add, move, remove, clear };
 }

@@ -1,268 +1,205 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { audioContext } from "./audio";
 import {
-	chordMatches,
-	closestBeat,
-	noteName,
-	pitchClass,
-	roots,
-	exerciseFor,
-	type Exercise,
-	type Settings,
-} from "./exercises";
-import { randomId, type AttemptInput } from "./history";
+	advanceClock,
+	cancelPendingChord,
+	createRun,
+	flushChord,
+	gradeChord,
+	insights,
+	press,
+	release,
+	timedLength,
+	type Config,
+	type Feedback,
+	type Mark,
+	type Outcome,
+	type Run,
+} from "./engine";
+import { exerciseFor, isTimed, type Range, type Settings } from "./exercises";
+import { randomId } from "./history";
 
-type Feedback = { kind: "correct" | "wrong" | "timing" | "neutral"; text: string };
-type Run = {
-	id: string;
-	settings: Settings;
-	exercise: Exercise;
-	startAt: number;
-	correct: number;
-	mistakes: number;
-	step: number;
-	streak: number;
-	graded: Record<number, boolean>;
-	feedback: Feedback | null;
-};
+export type RunView = Run & { insights: string[] };
+export type Finished = { run: Run; elapsedMs: number; calibrate: boolean };
 const idleFeedback: Feedback = { kind: "neutral", text: "Press Start when you’re ready." };
-const chordWindow = 120;
+/** Time between Start and the first count-in click, so audio can be scheduled ahead. */
+const countInLead = 300;
 
-export function usePractice(settings: Settings, onFinish: (attempt: AttemptInput) => void) {
-	const [view, setView] = useState<Run | null>(null);
+export function usePractice({
+	settings,
+	range,
+	config,
+	onFinish,
+}: {
+	settings: Settings;
+	range: Range;
+	config: Config;
+	onFinish: (finished: Finished) => void;
+}) {
+	const [view, setView] = useState<RunView | null>(null);
 	const [phase, setPhase] = useState<"idle" | "active" | "complete">("idle");
 	const [pending, setPending] = useState(false);
-	const [clock, setClock] = useState(0);
+	const [calibrating, setCalibrating] = useState(false);
 	const [feedback, setFeedback] = useState<Feedback>(idleFeedback);
 	const [pressed, setPressed] = useState<number[]>([]);
-	const [marked, setMarked] = useState<{ notes: number[]; kind: "correct" | "wrong" } | null>(null);
+	const [marked, setMarked] = useState<Mark | null>(null);
 	const [selected, setSelected] = useState<number[]>([]);
 	const active = useRef<Run | null>(null);
+	const calibration = useRef(false);
 	const generation = useRef(0);
 	const held = useRef(new Map<string, number>());
 	const chordTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-	const chordNotes = useRef(new Set<number>());
 	const markTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-	const publish = (run: Run) => setView({ ...run, graded: { ...run.graded } });
+	const configRef = useRef(config);
+	const finished = useRef(onFinish);
+	useEffect(() => {
+		configRef.current = config;
+		finished.current = onFinish;
+	}, [config, onFinish]);
+	const publish = (run: Run) =>
+		setView({ ...run, graded: { ...run.graded }, insights: run.done ? insights(run) : [] });
 
-	const mark = useCallback((notes: number[], kind: "correct" | "wrong") => {
+	const mark = useCallback((next: Mark) => {
 		clearTimeout(markTimer.current);
-		setMarked({ notes, kind });
+		setMarked(next);
 		markTimer.current = setTimeout(() => setMarked(null), 500);
 	}, []);
 
-	const stop = useCallback((text = idleFeedback.text) => {
-		generation.current++;
-		active.current = null;
+	const clearChord = useCallback(() => {
 		clearTimeout(chordTimer.current);
 		chordTimer.current = undefined;
-		chordNotes.current.clear();
-		clearTimeout(markTimer.current);
-		setMarked(null);
-		setSelected([]);
-		setView(null);
-		setPending(false);
-		setFeedback({ kind: "neutral", text });
-		setPhase("idle");
+		if (active.current) {
+			cancelPendingChord(active.current);
+		}
 	}, []);
 
-	async function start(exerciseSettings = settings) {
+	const stop = useCallback(
+		(text = idleFeedback.text) => {
+			generation.current++;
+			clearChord();
+			active.current = null;
+			calibration.current = false;
+			setCalibrating(false);
+			clearTimeout(markTimer.current);
+			setMarked(null);
+			setSelected([]);
+			setView(null);
+			setPending(false);
+			setFeedback({ kind: "neutral", text });
+			setPhase("idle");
+		},
+		[clearChord],
+	);
+
+	const finish = useCallback((run: Run, at: number) => {
+		if (active.current !== run) {
+			return;
+		}
+		clearTimeout(chordTimer.current);
+		chordTimer.current = undefined;
+		active.current = null;
+		setSelected([]);
+		setPhase("complete");
+		publish(run);
+		finished.current({
+			run,
+			elapsedMs: Math.max(0, Math.round(at - run.startAt)),
+			calibrate: calibration.current,
+		});
+		calibration.current = false;
+		setCalibrating(false);
+	}, []);
+
+	const apply = useCallback(
+		function apply(run: Run, outcome: Outcome) {
+			if (outcome.mark) {
+				mark(outcome.mark);
+			}
+			if (outcome.mark?.kind === "correct" && run.exercise.kind === "chords") {
+				setSelected([]);
+			}
+			if (outcome.finished !== undefined) {
+				finish(run, outcome.finished);
+				return;
+			}
+			if (outcome.chordDeadline !== undefined && chordTimer.current === undefined) {
+				chordTimer.current = setTimeout(
+					() => {
+						chordTimer.current = undefined;
+						if (active.current === run) {
+							apply(run, flushChord(run, performance.now()));
+						}
+					},
+					Math.max(0, outcome.chordDeadline - performance.now()),
+				);
+			} else if (outcome.chordDeadline === undefined && run.pending.length === 0) {
+				clearTimeout(chordTimer.current);
+				chordTimer.current = undefined;
+			}
+			if (outcome.changed) {
+				publish(run);
+			}
+		},
+		[finish, mark],
+	);
+
+	async function start(next = settings, options: { calibrate?: boolean } = {}) {
 		stop();
-		const next = generation.current;
+		const id = generation.current;
+		calibration.current = Boolean(options.calibrate);
+		setCalibrating(calibration.current);
 		let startAt = performance.now();
-		if (exerciseSettings.mode === "rhythm") {
+		if (isTimed(next)) {
 			setPending(true);
 			try {
 				await audioContext();
 			} catch {
-				if (next === generation.current) {
-					stop("The metronome could not start. Try again.");
+				if (id === generation.current) {
+					stop("The metronome could not start. Check that this tab may play audio.");
 				}
 				return;
 			}
-			if (next !== generation.current) {
+			if (id !== generation.current) {
 				return;
 			}
-			startAt = performance.now() + (4 * 60_000) / exerciseSettings.bpm + 100;
+			startAt = performance.now() + countInLead + (4 * 60_000) / next.bpm;
 		}
-		const run: Run = {
-			id: randomId(),
-			settings: exerciseSettings,
-			exercise: exerciseFor(exerciseSettings),
-			startAt,
-			correct: 0,
-			mistakes: 0,
-			step: 0,
-			streak: 0,
-			graded: {},
-			feedback: null,
-		};
+		const run = createRun(randomId(), next, exerciseFor(next, range), startAt);
 		active.current = run;
-		setClock(performance.now());
 		setFeedback({
 			kind: "neutral",
-			text:
-				exerciseSettings.mode === "rhythm"
-					? "Listen for the count-in."
-					: "Play the highlighted notes.",
+			text: isTimed(next) ? "Listen for the count-in." : "Play the highlighted notes.",
 		});
 		setPending(false);
 		publish(run);
 		setPhase("active");
 	}
 
-	const finish = useCallback(
-		(run: Run, at: number) => {
-			if (active.current !== run) {
-				return;
-			}
-			active.current = null;
-			clearTimeout(chordTimer.current);
-			chordTimer.current = undefined;
-			chordNotes.current.clear();
-			setSelected([]);
-			setClock(at);
-			setPhase("complete");
-			publish(run);
-			onFinish({
-				id: run.id,
-				settings: run.settings,
-				correct: run.correct,
-				mistakes: run.mistakes,
-				elapsedMs: Math.max(0, Math.round(at - run.startAt)),
-			});
-		},
-		[onFinish],
-	);
-
-	function gradeChord(notes: number[], at: number) {
-		const run = active.current;
-		if (run?.exercise.kind !== "chords" || !notes.length) {
-			return;
-		}
-		const { steps } = run.exercise;
-		const expected = steps[run.step].notes;
-		const exactBass = run.settings.chordDrill !== "One register";
-		const correct = chordMatches(expected, notes, exactBass);
-		mark(notes, correct ? "correct" : "wrong");
-		if (correct) {
-			run.correct++;
-			run.streak++;
-			run.step++;
-			setSelected([]);
-			run.feedback = {
-				kind: "correct",
-				text: exactBass
-					? `Correct · ${noteName(expected[0])} in the bass`
-					: "Correct chord and inversion.",
-			};
-			if (run.step === steps.length) {
-				finish(run, at);
-				return;
-			}
-		} else {
-			run.mistakes++;
-			run.streak = 0;
-			run.feedback = {
-				kind: "wrong",
-				text: `Check the chord tones and put ${exactBass ? noteName(expected[0]) : roots[pitchClass(expected[0])]} in the bass.`,
-			};
-		}
-		publish(run);
-	}
-
-	function gradePendingChord() {
-		clearTimeout(chordTimer.current);
-		chordTimer.current = undefined;
-		const played = [...chordNotes.current];
-		chordNotes.current.clear();
-		gradeChord(played, performance.now());
-	}
-
-	function noteOn(source: string, note: number, at = performance.now()) {
+	function noteOn(source: string, note: number, at = performance.now(), velocity = 0) {
 		if (held.current.has(source)) {
 			return;
 		}
 		held.current.set(source, note);
 		setPressed([...new Set(held.current.values())]);
-
 		const run = active.current;
-		if (!run) {
-			return;
-		}
-		if (run.exercise.kind === "rhythm") {
-			if (at < run.startAt - 160) {
-				return;
-			}
-			const beatMs = 60_000 / run.settings.bpm;
-			if (at >= run.startAt + run.settings.bars * 4 * beatMs) {
-				return;
-			}
-			const beats = run.exercise.beats;
-			const elapsed = at - run.startAt;
-			const index = closestBeat(beats, elapsed, beatMs, run.graded);
-			if (index >= 0) {
-				const offset = Math.round(elapsed - beats[index] * beatMs);
-				run.graded[index] = true;
-				run.correct++;
-				run.streak++;
-				run.feedback = {
-					kind: "correct",
-					text:
-						Math.abs(offset) < 20
-							? "On the beat."
-							: `${offset < 0 ? "Early" : "Late"} by ${Math.abs(offset)} ms.`,
-				};
-				mark([note], "correct");
-			} else {
-				run.mistakes++;
-				run.streak = 0;
-				run.feedback = { kind: "timing", text: "Extra hit. Follow the marked beats." };
-				mark([note], "wrong");
-			}
-			publish(run);
-			return;
-		}
-		if (run.exercise.kind === "chords") {
-			// Collect fresh attacks for this voicing. Notes held from a previous chord
-			// don't satisfy the next step just because they share its pitch classes.
-			chordNotes.current.add(note);
-			if (chordTimer.current === undefined) {
-				chordTimer.current = setTimeout(gradePendingChord, chordWindow);
-			}
-			return;
-		}
-		const target = run.exercise.notes;
-		const expected = target[run.step];
-		if (note === expected) {
-			run.graded[run.step] = true;
-			run.step++;
-			run.correct++;
-			run.streak++;
-			run.feedback = { kind: "correct", text: `Correct · ${noteName(note)}` };
-			mark([note], "correct");
-			if (run.step === target.length) {
-				finish(run, at);
-				return;
-			}
-		} else {
-			run.mistakes++;
-			run.streak = 0;
-			run.feedback = {
-				kind: note % 12 === expected % 12 ? "timing" : "wrong",
-				text: `Played ${noteName(note)} · expected ${noteName(expected)}`,
-			};
-			mark([note], "wrong");
-		}
-		publish(run);
-	}
-
-	function noteOff(source: string) {
-		if (held.current.delete(source)) {
-			setPressed([...new Set(held.current.values())]);
+		if (run) {
+			apply(run, press(run, note, at, velocity, configRef.current));
 		}
 	}
 
+	function noteOff(source: string, at = performance.now()) {
+		const note = held.current.get(source);
+		if (note === undefined) {
+			return;
+		}
+		held.current.delete(source);
+		setPressed([...new Set(held.current.values())]);
+		if (active.current && ![...held.current.values()].includes(note)) {
+			release(active.current, note, at);
+		}
+	}
+
+	/** Releases every held key from one input, such as a MIDI port that disconnected. */
 	function releaseMatching(prefix: string) {
 		let released = false;
 		for (const key of held.current.keys()) {
@@ -271,49 +208,40 @@ export function usePractice(settings: Settings, onFinish: (attempt: AttemptInput
 				released = true;
 			}
 		}
+		// Attacks collected for a chord are dropped even when no key was still held.
+		clearChord();
 		if (released) {
-			clearTimeout(chordTimer.current);
-			chordTimer.current = undefined;
-			chordNotes.current.clear();
 			setPressed([...new Set(held.current.values())]);
 		}
 	}
 
+	const timed = phase === "active" && view !== null && timedLength(view.exercise, view.settings);
 	useEffect(() => {
-		if (phase !== "active") {
+		if (!timed) {
 			return;
 		}
 		const timer = setInterval(() => {
 			const run = active.current;
-			if (!run) {
-				return;
+			if (run) {
+				apply(run, advanceClock(run, performance.now(), configRef.current));
 			}
-			const now = performance.now();
-			setClock(now);
-			if (run.exercise.kind !== "rhythm") {
-				return;
-			}
-			const beatMs = 60_000 / run.settings.bpm;
-			const elapsed = now - run.startAt;
-			const beats = run.exercise.beats;
-			let changed = false;
-			for (const [i, beat] of beats.entries()) {
-				if (!(i in run.graded) && elapsed > beat * beatMs + Math.min(beatMs / 7, 160)) {
-					run.graded[i] = false;
-					run.mistakes++;
-					run.streak = 0;
-					run.feedback = { kind: "timing", text: "Missed a beat. Keep going." };
-					changed = true;
-				}
-			}
-			if (elapsed >= run.settings.bars * 4 * beatMs) {
-				finish(run, now);
-			} else if (changed) {
-				publish(run);
-			}
-		}, 33);
+		}, 25);
 		return () => clearInterval(timer);
-	}, [phase, finish]);
+	}, [timed, apply]);
+
+	useEffect(() => {
+		if (!timed) {
+			return;
+		}
+		// A hidden tab or suspended audio breaks the beat, so restart with a fresh count-in.
+		const pause = () => {
+			if (document.visibilityState === "hidden") {
+				stop("Paused while the tab was hidden. Press Start for a fresh count-in.");
+			}
+		};
+		document.addEventListener("visibilitychange", pause);
+		return () => document.removeEventListener("visibilitychange", pause);
+	}, [timed, stop]);
 
 	useEffect(
 		() => () => {
@@ -326,8 +254,8 @@ export function usePractice(settings: Settings, onFinish: (attempt: AttemptInput
 	return {
 		phase,
 		pending,
+		calibrating,
 		view,
-		clock,
 		feedback: view?.feedback ?? feedback,
 		pressed,
 		marked,
@@ -342,10 +270,11 @@ export function usePractice(settings: Settings, onFinish: (attempt: AttemptInput
 				previous.includes(note) ? previous.filter((x) => x !== note) : [...previous, note],
 			),
 		checkSelected: () => {
-			clearTimeout(chordTimer.current);
-			chordTimer.current = undefined;
-			chordNotes.current.clear();
-			gradeChord(selected, performance.now());
+			const run = active.current;
+			if (run) {
+				clearChord();
+				apply(run, gradeChord(run, selected, performance.now()));
+			}
 		},
 	};
 }

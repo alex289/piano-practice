@@ -1,35 +1,46 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createAuthClient } from "better-auth/react";
-import { AudioLines, Cable, Drum, History as HistoryIcon, Music2, Piano } from "lucide-react";
+import { AudioLines, Drum, History as HistoryIcon, Music2, Piano } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "../components/ui/select";
 import { Shortcut, ShortcutProvider } from "../components/ui/shortcut";
 import { AppMenu } from "../components/app-menu";
+import { MidiStatus } from "../components/midi-status";
+import { PreferencesDialog } from "../components/preferences-dialog";
 import { SessionDrawer, type SessionTab } from "../components/session-drawer";
 import { ShortcutsDialog } from "../components/shortcuts-dialog";
 import { TempoControl } from "../components/tempo-control";
 import { PracticeQueue } from "../components/practice-queue";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { HistoryPanel } from "../components/history";
-import { Keyboard, computerKeys } from "../components/keyboard";
+import { Keyboard, computerKeys, maxOctave } from "../components/keyboard";
 import { Setup } from "../components/setup";
-import { PracticeStage } from "../components/stage";
+import { PracticeStage, type Countdown } from "../components/stage";
 import { audioContext, playNote } from "../practice/audio";
-import { defaults, exerciseFor, pianoLow, type Mode, type Settings } from "../practice/exercises";
-import type { AttemptInput, History } from "../practice/history";
+import { swingFor, type Backing } from "../practice/backing";
+import { medianOffset, timedLength } from "../practice/engine";
+import {
+	accuracy,
+	chords,
+	exerciseFor,
+	fingeringFor,
+	isTimed,
+	keyboardRanges,
+	namesFor,
+	pianoLow,
+	rootName,
+	type Mode,
+	type Settings,
+} from "../practice/exercises";
+import { useHistory } from "../practice/use-history";
 import { useMidi } from "../practice/use-midi";
-import { usePractice } from "../practice/use-practice";
+import { useMonitor } from "../practice/use-monitor";
+import { usePractice, type Finished } from "../practice/use-practice";
 import { useLickPreview, usePracticeAudio } from "../practice/use-practice-audio";
+import { nextRoot, rootsInCycle, usePreferences } from "../practice/use-preferences";
 import { queueLimit, usePracticeQueue } from "../practice/use-practice-queue";
-import type { Backing } from "../practice/backing";
+import { useWakeLock } from "../practice/use-wake-lock";
 
 export const Route = createFileRoute("/")({ component: PianoPractice });
 const authClient = createAuthClient();
@@ -39,127 +50,150 @@ const modes = [
 	{ id: "rhythm", label: "Rhythm", icon: Drum },
 	{ id: "lick", label: "Licks", icon: AudioLines },
 ] as const;
+const countdownSeconds = 3;
+const octaveOf = (note: number) => Math.max(0, Math.min(maxOctave, Math.floor(note / 12) - 1));
 
 function PianoPractice() {
-	const [settings, setSettings] = useState<Settings>(defaults);
-	const [history, setHistory] = useState<History | null>(null);
-	const [historyError, setHistoryError] = useState("");
-	const [unsaved, setUnsaved] = useState<AttemptInput | null>(null);
+	const { preferences: prefs, update: updatePrefs, setSettings } = usePreferences();
+	const settings = prefs.settings;
+	const range = keyboardRanges[prefs.keyboard];
+	const history = useHistory({ keepLocal: prefs.localHistory });
 	const [metro, setMetro] = useState(false);
-	const [hints, setHints] = useState(true);
-	const [sound, setSound] = useState(true);
 	const [manualOctave, setManualOctave] = useState<number | null>(null);
 	const [showScale, setShowScale] = useState(false);
-	const [backing, setBacking] = useState<Backing>("Off");
-	const [backingVolume, setBackingVolume] = useState(65);
 	const [backingError, setBackingError] = useState("");
 	const [sessionOpen, setSessionOpen] = useState(false);
 	const [sessionTab, setSessionTab] = useState<SessionTab>("history");
-	const [autoAdvance, setAutoAdvance] = useState(false);
+	const [showHelp, setShowHelp] = useState(false);
+	const [showPreferences, setShowPreferences] = useState(false);
+	const [notice, setNotice] = useState("");
+	const [cancelledRun, setCancelledRun] = useState<string | null>(null);
+	const [seconds, setSeconds] = useState(countdownSeconds);
+	const [light, setLight] = useState(false);
 	const queue = usePracticeQueue();
 	const lickPreview = useLickPreview();
-	const [light, setLight] = useState(false);
-	const [showHelp, setShowHelp] = useState(false);
+	const monitor = useMonitor(prefs.monitor);
+	const config = useMemo(
+		() => ({ latencyMs: prefs.latencyMs, chordWindowMs: prefs.chordWindowMs }),
+		[prefs.latencyMs, prefs.chordWindowMs],
+	);
 
-	const refresh = useCallback(async (clearError = false) => {
-		try {
-			const response = await fetch("/api/practice");
-			if (!response.ok) {
-				throw new Error();
-			}
-			setHistory((await response.json()) as History);
-			if (clearError) {
-				setHistoryError("");
-			}
-		} catch {
-			setHistoryError("Couldn’t load your practice history.");
-		}
+	useEffect(() => {
+		// oxlint-disable-next-line react/set-state-in-effect -- Read the theme set by the pre-hydration script.
+		setLight(document.documentElement.dataset.theme === "light");
 	}, []);
 
 	useEffect(() => {
-		// oxlint-disable-next-line react/set-state-in-effect -- Load history from the server after hydration.
-		void refresh();
-		// oxlint-disable-next-line react/set-state-in-effect -- Read the theme set by the pre-hydration script.
-		setLight(document.documentElement.dataset.theme === "light");
-	}, [refresh]);
-
-	const save = useCallback(
-		async (attempt: AttemptInput) => {
-			try {
-				const response = await fetch("/api/practice", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(attempt),
-				});
-				if (!response.ok) {
-					throw new Error();
-				}
-				setUnsaved(null);
-				await refresh(true);
-			} catch {
-				setUnsaved(attempt);
-				setHistoryError("Couldn’t save your latest attempt.");
-			}
-		},
-		[refresh],
-	);
+		if (!notice) {
+			return;
+		}
+		const timer = setTimeout(() => setNotice(""), 4000);
+		return () => clearTimeout(timer);
+	}, [notice]);
 
 	const onFinish = useCallback(
-		(attempt: AttemptInput) => {
-			if (history?.user) {
-				void save(attempt);
+		({ run, elapsedMs, calibrate }: Finished) => {
+			if (calibrate) {
+				const offset = medianOffset(run);
+				if (offset === null) {
+					setNotice("Calibration needs a tap on each click. Try again from Preferences.");
+					return;
+				}
+				const latencyMs = Math.max(-300, Math.min(300, prefs.latencyMs + offset));
+				updatePrefs({ latencyMs });
+				setNotice(`Timing adjustment set to ${latencyMs > 0 ? "+" : ""}${latencyMs} ms.`);
+				return;
+			}
+			history.record({
+				id: run.id,
+				settings: run.settings,
+				correct: run.correct,
+				mistakes: run.mistakes,
+				elapsedMs,
+			});
+			// The tempo ladder only climbs outside a queue, so queued tempos stay as planned.
+			if (
+				prefs.tempoStep &&
+				queue.position === null &&
+				run.settings.mode !== "rhythm" &&
+				accuracy(run.correct, run.mistakes) >= 90 &&
+				run.settings.bpm < 240
+			) {
+				const bpm = Math.min(240, run.settings.bpm + prefs.tempoStep);
+				setSettings((previous) => ({ ...previous, bpm }));
+				setNotice(`Clean run. Tempo raised to ${bpm} BPM.`);
 			}
 		},
-		[history?.user, save],
+		[history, prefs.latencyMs, prefs.tempoStep, queue.position, setSettings, updatePrefs],
 	);
 
-	const practice = usePractice(settings, onFinish);
+	const practice = usePractice({ settings, range, config, onFinish });
 	const active = practice.phase === "active";
-	const midi = useMidi(
-		(source, note, on, time) => {
-			if (on) {
-				practice.noteOn(source, note, time);
-			} else {
-				practice.noteOff(source);
-			}
-		},
-		() => practice.releaseMatching("midi:"),
-	);
-	const planned = useMemo(() => exerciseFor(settings), [settings]);
-	const exercise = practice.view?.exercise ?? planned;
-	const step = practice.view?.step ?? 0;
+	const view = practice.view;
+	const runSettings = view?.settings ?? settings;
+	const planned = useMemo(() => exerciseFor(settings, range), [settings, range]);
+	const exercise = view?.exercise ?? planned;
+	const step = view?.step ?? 0;
 	const currentChord = exercise.kind === "chords" ? exercise.steps[step] : undefined;
-	const rangeDrill = exercise.kind === "chords" && settings.chordDrill !== "One register";
-	const bass =
+	const names = useMemo(() => namesFor(runSettings), [runSettings]);
+	const followDrill = exercise.kind === "chords" && runSettings.chordDrill !== "One register";
+	const lowestNote =
 		exercise.kind === "chords"
-			? (currentChord ?? exercise.steps[exercise.steps.length - 1]).notes[0]
-			: 48;
-	const octave = manualOctave ?? (rangeDrill ? Math.min(5, Math.floor(bass / 12) - 1) : 3);
-	const rhythmRunning = settings.mode === "rhythm" && active;
+			? (currentChord ?? exercise.steps.at(-1))?.notes[0]
+			: exercise.kind === "notes" && exercise.notes.length
+				? Math.min(...exercise.notes)
+				: undefined;
+	const octave =
+		manualOctave ??
+		(lowestNote === undefined
+			? 3
+			: followDrill
+				? Math.min(5, octaveOf(lowestNote))
+				: octaveOf(lowestNote));
 	const listening = lickPreview.status === "playing" || lickPreview.status === "loading";
-	const beat = usePracticeAudio({
-		settings,
+	const swing = swingFor(runSettings, prefs.feel);
+	const timedRun = active && view ? timedLength(view.exercise, view.settings) : null;
+	const transport = usePracticeAudio({
+		settings: runSettings,
 		metronome: metro && !listening,
-		runStart: active ? (practice.view?.startAt ?? null) : null,
-		chordRoot: currentChord?.root ?? settings.root,
-		backing,
-		volume: backingVolume / 100,
+		run: active && view ? { startAt: view.startAt, length: timedRun } : null,
+		chord: currentChord
+			? { root: currentChord.root, intervals: chords[currentChord.quality] }
+			: null,
+		backing: prefs.backing,
+		volume: prefs.backingVolume / 100,
+		clickVolume: prefs.clickVolume / 100,
+		swing,
 	});
 	const nextPosition =
 		queue.position !== null && queue.position + 1 < queue.items.length ? queue.position + 1 : null;
+	const queueFinished =
+		queue.position !== null && nextPosition === null && practice.phase === "complete";
 	const scalePreview =
 		showScale && settings.mode === "scale" && practice.phase === "idle" && !practice.pending;
+	const anyDialogOpen = showHelp || sessionOpen || showPreferences;
 
 	function startExercise(next = settings) {
 		lickPreview.stop();
+		setCancelledRun(null);
 		void practice.start(next);
+	}
+
+	function calibrate() {
+		queue.setPosition(null);
+		lickPreview.stop();
+		setMetro(false);
+		void practice.start(
+			{ ...settings, mode: "rhythm", pattern: "Quarter notes", bars: 2 },
+			{ calibrate: true },
+		);
 	}
 
 	async function prepareQueueAudio() {
 		try {
 			await audioContext();
 		} catch {
-			// The rhythm drill reports an audio error when it starts.
+			// The timed drill reports an audio error when it starts.
 		}
 	}
 
@@ -168,7 +202,7 @@ function PianoPractice() {
 		if (!entry) {
 			return;
 		}
-		if (position === 0 && queue.items.some((item) => item.settings.mode === "rhythm")) {
+		if (position === 0 && queue.items.some((item) => isTimed(item.settings))) {
 			void prepareQueueAudio();
 		}
 		queue.setPosition(position);
@@ -178,7 +212,7 @@ function PianoPractice() {
 	}
 
 	function nextInQueue() {
-		if (nextPosition !== null && practice.phase === "complete") {
+		if (nextPosition !== null) {
 			startQueued(nextPosition);
 		}
 	}
@@ -190,18 +224,92 @@ function PianoPractice() {
 		}
 	}
 
-	const advance = useEffectEvent(nextInQueue);
+	const midi = useMidi(
+		(event) => {
+			if (event.type === "pedal") {
+				monitor.setPedal(event.down);
+				return;
+			}
+			if (event.type === "off") {
+				monitor.noteOff(event.note);
+				practice.noteOff(event.source, event.time);
+				return;
+			}
+			void monitor.noteOn(event.note, event.velocity);
+			if (prefs.playToStart && !active && !practice.pending && !listening && !anyDialogOpen) {
+				if (practice.phase === "complete" && nextPosition !== null) {
+					nextInQueue();
+				} else {
+					startExercise();
+				}
+			}
+			practice.noteOn(event.source, event.note, event.time, event.velocity);
+		},
+		() => {
+			practice.releaseMatching("midi:");
+			monitor.silence();
+		},
+	);
+	useWakeLock(prefs.wakeLock && (active || queue.position !== null || midi.selected !== ""));
+
+	// Count down to the next queued exercise, or to a repeat, unless the player cancels.
+	const score = view ? accuracy(view.correct, view.mistakes) : 0;
+	const autoAction =
+		practice.phase !== "complete" || listening || !view || cancelledRun === view.id
+			? null
+			: queue.position !== null
+				? prefs.autoAdvance &&
+					nextPosition !== null &&
+					(prefs.advanceThreshold === 0 || score >= prefs.advanceThreshold)
+					? "advance"
+					: null
+				: prefs.autoRepeat
+					? "repeat"
+					: null;
+	const runAutoAction = useEffectEvent((action: "advance" | "repeat") =>
+		action === "advance" ? nextInQueue() : startExercise(),
+	);
 	useEffect(() => {
-		if (!autoAdvance || nextPosition === null || practice.phase !== "complete" || listening) {
+		if (!autoAction) {
 			return;
 		}
-		const timer = setTimeout(() => advance(), 3000);
-		return () => clearTimeout(timer);
-	}, [autoAdvance, nextPosition, practice.phase, practice.view?.id, listening]);
+		let left = countdownSeconds;
+		// oxlint-disable-next-line react/set-state-in-effect -- Reset the visible countdown for this result.
+		setSeconds(left);
+		const timer = setInterval(() => {
+			left--;
+			setSeconds(left);
+			if (left <= 0) {
+				clearInterval(timer);
+				runAutoAction(autoAction);
+			}
+		}, 1000);
+		return () => clearInterval(timer);
+	}, [autoAction, view?.id]);
+	const countdown: Countdown =
+		autoAction && view
+			? {
+					label: autoAction === "advance" ? "Next exercise" : "Repeating",
+					seconds,
+					cancel: () => setCancelledRun(view.id),
+				}
+			: null;
 
 	function addToQueue() {
-		queue.add(settings);
-		setSessionTab("queue");
+		if (queue.add(settings)) {
+			setNotice(
+				`Added ${settings.mode === "rhythm" ? settings.pattern : "this exercise"} to the queue.`,
+			);
+			setSessionTab("queue");
+		}
+	}
+
+	function addAllKeys() {
+		const roots = rootsInCycle(settings.root, prefs.keyCycle);
+		if (queue.add(...roots.map((root) => ({ ...settings, root })))) {
+			setNotice(`Added 12 keys to the queue (${prefs.keyCycle.toLowerCase()}).`);
+			setSessionTab("queue");
+		}
 	}
 
 	function toggleScalePreview() {
@@ -215,12 +323,22 @@ function PianoPractice() {
 		if (listening) {
 			lickPreview.stop();
 		} else {
-			void lickPreview.play(settings);
+			void lickPreview.play({
+				settings,
+				range,
+				loop: prefs.loopPreview,
+				countIn: true,
+				backing: prefs.backing,
+				backingVolume: prefs.backingVolume / 100,
+				previewVolume: prefs.previewVolume / 100,
+				clickVolume: prefs.clickVolume / 100,
+				swing,
+			});
 		}
 	}
 
 	async function changeBacking(style: Backing) {
-		setBacking(style);
+		updatePrefs({ backing: style });
 		setBackingError("");
 		if (style !== "Off") {
 			try {
@@ -253,17 +371,16 @@ function PianoPractice() {
 	}
 
 	function changeTempo(bpm: number) {
-		const value = Math.max(30, Math.min(240, bpm));
-		if (settings.mode === "rhythm") {
-			update({ bpm: value });
-		} else {
-			lickPreview.stop();
-			setSettings((previous) => ({ ...previous, bpm: value }));
+		// Timed drills lock the tempo while they run; untimed drills keep going at the new tempo.
+		if (timedRun !== null) {
+			return;
 		}
+		lickPreview.stop();
+		setSettings((previous) => ({ ...previous, bpm: Math.max(30, Math.min(240, bpm)) }));
 	}
 
-	function nextRoot() {
-		update({ root: (settings.root + 1) % 12 });
+	function goToNextRoot() {
+		update({ root: nextRoot(settings.root, prefs.keyCycle) });
 	}
 
 	function changeTheme() {
@@ -279,11 +396,11 @@ function PianoPractice() {
 	function shift(delta: number) {
 		practice.releaseMatching("computer:");
 		practice.releaseMatching("key:");
-		setManualOctave(Math.max(0, Math.min(5, octave + delta)));
+		setManualOctave(Math.max(0, Math.min(maxOctave, octave + delta)));
 	}
 
 	async function toggleMetronome() {
-		if (rhythmRunning) {
+		if (timedRun !== null) {
 			return;
 		}
 		if (metro) {
@@ -294,15 +411,15 @@ function PianoPractice() {
 			await audioContext();
 			setMetro(true);
 		} catch {
-			// Practice still works if browser audio is unavailable.
+			setBackingError("Audio could not start. Click the page, then try again.");
 		}
 	}
 
 	function screenNote(source: string, note: number) {
-		if (sound) {
+		if (prefs.sound) {
 			void playNote(note);
 		}
-		if (settings.mode === "chord" && active) {
+		if (runSettings.mode === "chord" && runSettings.chordDrill !== "Arpeggio" && active) {
 			practice.toggleSelected(note);
 		} else {
 			practice.noteOn(source, note);
@@ -312,6 +429,7 @@ function PianoPractice() {
 	const keyDown = useEffectEvent((event: KeyboardEvent) => {
 		const target = event.target;
 		if (
+			anyDialogOpen ||
 			event.repeat ||
 			event.metaKey ||
 			event.ctrlKey ||
@@ -319,7 +437,7 @@ function PianoPractice() {
 			(target instanceof HTMLElement &&
 				(target.isContentEditable ||
 					target.closest(
-						'input, select, textarea, [role="combobox"], [role="listbox"], [role="menu"]',
+						'input, select, textarea, [role="combobox"], [role="listbox"], [role="menu"], [role="dialog"]',
 					)))
 		) {
 			return;
@@ -332,19 +450,25 @@ function PianoPractice() {
 		) {
 			return;
 		}
-		if (event.shiftKey && key === "h") {
-			setHints((value) => !value);
-			return;
-		}
 		const index = computerKeys.indexOf(key);
-		if (index >= 0) {
+		if (index >= 0 && !event.shiftKey) {
+			if (!prefs.computerKeys) {
+				return;
+			}
 			const note = (octave + 1) * 12 + index;
 			if (note >= pianoLow) {
-				if (sound) {
+				if (prefs.sound) {
 					void playNote(note);
 				}
 				practice.noteOn(`computer:${event.code}`, note, event.timeStamp);
 			}
+			return;
+		}
+		if (!prefs.shortcuts) {
+			return;
+		}
+		if (event.shiftKey && key === "h") {
+			updatePrefs((previous) => ({ hints: !previous.hints }));
 		} else if (key === " ") {
 			event.preventDefault();
 			if (active) {
@@ -363,14 +487,16 @@ function PianoPractice() {
 		} else if (key === "z" || key === "x") {
 			shift(key === "z" ? -1 : 1);
 		} else if (key === "?") {
-			setShowHelp((value) => !value);
+			setShowHelp(true);
+		} else if (key === ",") {
+			setShowPreferences(true);
 		} else if (key === "enter" && practice.phase === "complete") {
 			startExercise();
 		} else if (key === "n" && practice.phase === "complete") {
 			if (nextPosition !== null) {
 				nextInQueue();
-			} else if (settings.mode !== "rhythm") {
-				nextRoot();
+			} else if (settings.mode !== "rhythm" && queue.position === null) {
+				goToNextRoot();
 			}
 		} else if (["1", "2", "3", "4"].includes(key)) {
 			update({ mode: modes[Number(key) - 1].id });
@@ -395,12 +521,13 @@ function PianoPractice() {
 	}, []);
 
 	async function signIn() {
-		if (!history?.authProviderId) {
+		const provider = history.history?.authProviderId;
+		if (!provider) {
 			return;
 		}
 		try {
 			const result = await authClient.signIn.social({
-				provider: history.authProviderId,
+				provider,
 				callbackURL: "/",
 				errorCallbackURL: "/?signInError=1",
 			});
@@ -408,7 +535,7 @@ function PianoPractice() {
 				throw new Error();
 			}
 		} catch {
-			setHistoryError("SSO sign-in could not start. Try again.");
+			history.report("SSO sign-in could not start. Try again.");
 		}
 	}
 
@@ -418,24 +545,24 @@ function PianoPractice() {
 			if (result.error) {
 				throw new Error();
 			}
-			setUnsaved(null);
-			await refresh(true);
+			await history.refresh();
 		} catch {
-			setHistoryError("Couldn’t sign out. Try again.");
+			history.report("Couldn’t sign out. Try again.");
 		}
 	}
 
+	const reportSignInError = useEffectEvent(() =>
+		history.report("SSO sign-in failed. Check the client’s callback and access settings."),
+	);
 	useEffect(() => {
 		const url = new URL(window.location.href);
 		if (url.searchParams.has("signInError")) {
-			// oxlint-disable-next-line react/set-state-in-effect -- Read the provider callback after hydration.
-			setHistoryError("SSO sign-in failed. Check the client’s callback and access settings.");
+			reportSignInError();
 			url.searchParams.delete("signInError");
 			window.history.replaceState(null, "", url);
 		}
 	}, []);
 
-	const device = midi.inputs.find((input) => input.id === midi.selected);
 	const targets =
 		practice.phase === "complete" || scalePreview || listening
 			? []
@@ -452,18 +579,16 @@ function PianoPractice() {
 			preview = exercise.notes.slice(lickPreview.noteIndex, lickPreview.noteIndex + 1);
 		}
 	}
-
+	const fingering =
+		prefs.fingering !== "Off" && exercise.kind === "notes"
+			? fingeringFor(
+					runSettings,
+					exercise.notes,
+					prefs.fingering === "Right hand" ? "right" : "left",
+				)
+			: null;
 	const queueRunning = queue.position !== null;
-	const midiLabel =
-		midi.status === "connecting"
-			? "Connecting…"
-			: midi.status === "ready"
-				? "No keyboard found"
-				: midi.status === "denied"
-					? "MIDI permission denied"
-					: midi.status === "unsupported"
-						? "MIDI unavailable"
-						: "Connect piano";
+	const needsAttention = Boolean(history.error) || history.unsaved.length > 0;
 
 	return (
 		<ShortcutProvider delay={350}>
@@ -496,71 +621,22 @@ function PianoPractice() {
 							))}
 						</TabsList>
 						<div className="flex items-center justify-end gap-1.5 [grid-area:tools]">
-							{device ? (
-								<Select
-									items={midi.inputs.map((input) => ({
-										value: input.id,
-										label: input.name || "MIDI keyboard",
-									}))}
-									value={midi.selected}
-									onValueChange={(id) => {
-										if (id !== null) {
-											midi.select(id);
-										}
-									}}
-								>
-									<SelectTrigger
-										aria-label="MIDI input"
-										className="max-w-[200px] gap-2 bg-card data-[size=default]:h-9 dark:bg-card dark:hover:bg-muted max-md:max-w-[120px]"
-									>
-										<span
-											className="size-2 shrink-0 rounded-full bg-success shadow-[0_0_0_3px_color-mix(in_srgb,var(--correct)_20%,transparent)] data-[live=true]:shadow-[0_0_10px_var(--correct)]"
-											data-live={practice.pressed.length > 0}
-										/>
-										<SelectValue className="truncate" />
-									</SelectTrigger>
-									<SelectContent align="end" alignItemWithTrigger={false} className="min-w-52">
-										{midi.inputs.map((input) => (
-											<SelectItem key={input.id} value={input.id}>
-												{input.name || "MIDI keyboard"}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							) : (
-								<Shortcut
-									label={
-										midi.status === "unsupported"
-											? "Use desktop Chrome over HTTPS or localhost, or play on-screen."
-											: "Connect a MIDI keyboard"
-									}
-									trigger={
-										<Button
-											size="sm"
-											variant="ghost"
-											className="h-9 text-muted-foreground"
-											onClick={() => void midi.connect()}
-											disabled={midi.status === "connecting"}
-											aria-label={midiLabel}
-										>
-											<Cable />
-											<span className="max-xl:sr-only">{midiLabel}</span>
-										</Button>
-									}
-								/>
-							)}
+							<MidiStatus midi={midi} live={practice.pressed.length > 0} />
 							<TempoControl
 								bpm={settings.bpm}
 								changeTempo={changeTempo}
 								metronome={metro}
-								locked={rhythmRunning}
+								locked={timedRun !== null}
 								toggleMetronome={() => void toggleMetronome()}
-								beat={beat}
+								beat={transport.beat}
+								error={transport.error}
 								backing={{
-									backing,
-									volume: backingVolume,
+									backing: prefs.backing,
+									volume: prefs.backingVolume,
 									change: (style) => void changeBacking(style),
-									changeVolume: setBackingVolume,
+									changeVolume: (backingVolume) => updatePrefs({ backingVolume }),
+									feel: prefs.feel,
+									changeFeel: (feel) => updatePrefs({ feel }),
 									error: backingError,
 								}}
 							/>
@@ -572,14 +648,14 @@ function PianoPractice() {
 										variant="ghost"
 										className="relative size-9 text-muted-foreground"
 										aria-label={
-											historyError
+											needsAttention
 												? "Practice history and queue (needs attention)"
 												: "Practice history and queue"
 										}
 										onClick={() => setSessionOpen(true)}
 									>
 										<HistoryIcon />
-										{historyError ? (
+										{needsAttention ? (
 											<span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-warning ring-2 ring-background" />
 										) : (
 											queue.items.length > 0 && (
@@ -595,8 +671,9 @@ function PianoPractice() {
 								light={light}
 								toggleTheme={changeTheme}
 								showShortcuts={() => setShowHelp(true)}
-								user={history?.user}
-								canSignIn={Boolean(history?.authProviderId)}
+								showPreferences={() => setShowPreferences(true)}
+								user={history.history?.user}
+								canSignIn={Boolean(history.history?.authProviderId)}
 								signIn={() => void signIn()}
 								signOut={() => void signOut()}
 							/>
@@ -609,27 +686,49 @@ function PianoPractice() {
 							settings={settings}
 							change={update}
 							addToQueue={addToQueue}
+							addAllKeys={addAllKeys}
 							queueLocked={queueRunning || queue.items.length >= queueLimit}
+							allKeysLocked={queueRunning || queue.items.length + 12 > queueLimit}
 						/>
+						<p className="-my-3 min-h-5 text-center text-xs text-muted-foreground" role="status">
+							{notice}
+						</p>
 						<PracticeStage
-							settings={settings}
+							settings={runSettings}
 							practice={practice}
 							exercise={exercise}
-							hints={hints}
-							beat={beat}
-							nextRoot={nextRoot}
+							names={names}
+							fingering={fingering}
+							hints={prefs.hints}
+							beat={transport.beat}
+							nextRoot={goToNextRoot}
+							nextRootLabel={
+								prefs.keyCycle === "Random"
+									? "a random key"
+									: rootName(settings, nextRoot(settings.root, prefs.keyCycle))
+							}
 							nextExercise={nextPosition !== null ? nextInQueue : null}
 							repeat={() => startExercise()}
-							autoAdvance={autoAdvance && !listening}
+							countdown={countdown}
 							scalePreview={scalePreview}
 							toggleScalePreview={toggleScalePreview}
 							lickPreview={lickPreview}
 							listen={listenToLick}
+							loopPreview={prefs.loopPreview}
+							toggleLoopPreview={() =>
+								updatePrefs((previous) => ({ loopPreview: !previous.loopPreview }))
+							}
 							start={() => startExercise()}
 							stop={() => practice.stop()}
 							queue={
 								queue.position !== null
-									? { position: queue.position, total: queue.items.length, end: endQueue }
+									? {
+											position: queue.position,
+											total: queue.items.length,
+											end: endQueue,
+											skip: nextPosition !== null ? nextInQueue : null,
+											finished: queueFinished,
+										}
 									: null
 							}
 						/>
@@ -640,15 +739,20 @@ function PianoPractice() {
 					shift={shift}
 					target={targets}
 					preview={preview}
-					following={rangeDrill ? manualOctave === null : null}
+					following={followDrill ? manualOctave === null : null}
 					toggleFollow={() => setManualOctave(manualOctave === null ? octave : null)}
 					pressed={practice.pressed}
 					selected={practice.selected}
 					marked={practice.marked}
-					hints={hints}
-					toggleHints={() => setHints((value) => !value)}
-					sound={sound}
-					toggleSound={() => setSound((value) => !value)}
+					hints={prefs.hints}
+					toggleHints={() => updatePrefs((previous) => ({ hints: !previous.hints }))}
+					sound={prefs.sound}
+					toggleSound={() => updatePrefs((previous) => ({ sound: !previous.sound }))}
+					full={prefs.fullKeyboard}
+					toggleFull={() => updatePrefs((previous) => ({ fullKeyboard: !previous.fullKeyboard }))}
+					names={names}
+					range={range}
+					computerKeysEnabled={prefs.computerKeys}
 					onNote={screenNote}
 					onRelease={practice.noteOff}
 				/>
@@ -662,8 +766,9 @@ function PianoPractice() {
 				history={
 					<HistoryPanel
 						history={history}
-						error={historyError}
-						retry={() => void (unsaved ? save(unsaved) : refresh(true))}
+						settings={settings}
+						open={sessionOpen && sessionTab === "history"}
+						keepLocal={prefs.localHistory}
 						signIn={() => void signIn()}
 						load={(next) => {
 							update(next);
@@ -676,8 +781,16 @@ function PianoPractice() {
 						queue={queue}
 						busy={active || practice.pending}
 						complete={practice.phase === "complete"}
-						autoAdvance={autoAdvance}
-						toggleAutoAdvance={() => setAutoAdvance((value) => !value)}
+						autoAdvance={prefs.autoAdvance}
+						toggleAutoAdvance={() =>
+							updatePrefs((previous) => ({ autoAdvance: !previous.autoAdvance }))
+						}
+						threshold={prefs.advanceThreshold === 90}
+						toggleThreshold={() =>
+							updatePrefs((previous) => ({
+								advanceThreshold: previous.advanceThreshold === 90 ? 0 : 90,
+							}))
+						}
 						start={() => {
 							startQueued(0);
 							setSessionOpen(false);
@@ -687,6 +800,13 @@ function PianoPractice() {
 				}
 			/>
 			<ShortcutsDialog open={showHelp} onOpenChange={setShowHelp} />
+			<PreferencesDialog
+				open={showPreferences}
+				onOpenChange={setShowPreferences}
+				preferences={prefs}
+				update={updatePrefs}
+				calibrate={calibrate}
+			/>
 		</ShortcutProvider>
 	);
 }

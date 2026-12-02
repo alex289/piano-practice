@@ -1,7 +1,8 @@
-import { ListPlus } from "lucide-react";
+import { ListOrdered, ListPlus, Timer } from "lucide-react";
 import { Button } from "./ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Shortcut } from "./ui/shortcut";
+import { Toggle } from "./ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { licks, type LickId } from "../practice/licks";
 import {
@@ -9,9 +10,11 @@ import {
 	chords,
 	directions,
 	inversions,
+	isProgression,
 	patterns,
-	roots,
+	rootName,
 	scales,
+	subdivisions,
 	type Chord,
 	type Pattern,
 	type Scale,
@@ -69,21 +72,47 @@ export function Setup({
 	settings,
 	change,
 	addToQueue,
+	addAllKeys,
 	queueLocked,
+	allKeysLocked,
 }: {
 	settings: Settings;
 	change: (value: Partial<Settings>) => void;
 	addToQueue: () => void;
+	addAllKeys: () => void;
 	queueLocked: boolean;
+	allKeysLocked: boolean;
 }) {
+	const { mode, chordDrill } = settings;
+	const progression = mode === "chord" && isProgression(chordDrill);
+	const arpeggio = mode === "chord" && chordDrill === "Arpeggio";
+	const canTime = mode === "scale" || mode === "lick" || arpeggio;
+	const hasRegister =
+		mode === "scale" || mode === "lick" || (mode === "chord" && chordDrill !== "Across keyboard");
+	const octaves = (
+		<Field<Settings["octaves"]>
+			label="Octaves"
+			value={settings.octaves}
+			options={([1, 2, 3, 4] as const).map((value) => ({ value, label: String(value) }))}
+			onChange={(octaves) => change({ octaves })}
+		/>
+	);
+	const direction = (
+		<Field
+			label="Direction"
+			value={settings.direction}
+			options={named(directions)}
+			onChange={(direction) => change({ direction })}
+		/>
+	);
 	return (
 		<section
 			className="flex flex-wrap items-center justify-center gap-2 max-sm:justify-stretch"
 			aria-label="Exercise setup"
 		>
-			{settings.mode !== "rhythm" && (
+			{mode !== "rhythm" && (
 				<ToggleGroup
-					aria-label="Root note"
+					aria-label={progression ? "Key" : "Root note"}
 					spacing={0.5}
 					className="grid h-9 grid-cols-12 border border-border bg-card p-0.5 max-sm:w-full"
 					value={[String(settings.root)]}
@@ -93,19 +122,19 @@ export function Setup({
 						}
 					}}
 				>
-					{roots.map((name, root) => (
+					{Array.from({ length: 12 }, (_, root) => (
 						<ToggleGroupItem
-							key={name}
+							key={root}
 							value={String(root)}
 							size="sm"
 							className="h-full min-w-8 rounded-md px-1 font-mono text-[13px] font-normal text-muted-foreground tabular-nums aria-pressed:bg-primary aria-pressed:font-semibold aria-pressed:text-primary-foreground aria-pressed:shadow-sm max-sm:min-w-0"
 						>
-							{name}
+							{rootName(settings, root)}
 						</ToggleGroupItem>
 					))}
 				</ToggleGroup>
 			)}
-			{settings.mode === "scale" && (
+			{mode === "scale" && (
 				<>
 					<Field
 						label="Scale"
@@ -113,67 +142,52 @@ export function Setup({
 						options={named(Object.keys(scales) as Scale[])}
 						onChange={(scale) => change({ scale })}
 					/>
-					<Field
-						label="Direction"
-						value={settings.direction}
-						options={named(directions)}
-						onChange={(direction) => change({ direction })}
-					/>
-					<Field<Settings["octaves"]>
-						label="Octaves"
-						value={settings.octaves}
-						options={[
-							{ value: 1, label: "1" },
-							{ value: 2, label: "2" },
-						]}
-						onChange={(octaves) => change({ octaves })}
-					/>
+					{direction}
+					{octaves}
 				</>
 			)}
-			{settings.mode === "chord" && (
+			{mode === "chord" && (
 				<>
 					<Field
-						label="Chord"
-						value={settings.chord}
-						options={named(Object.keys(chords) as Chord[])}
-						onChange={(chord) =>
-							change({
-								chord,
-								inversion:
-									settings.inversion === "all"
-										? "all"
-										: Math.min(settings.inversion, chords[chord].length - 1),
-							})
-						}
-					/>
-					<Field
 						label="Drill"
-						value={settings.chordDrill}
+						value={chordDrill}
 						options={named(chordDrills)}
 						onChange={(chordDrill) => change({ chordDrill })}
 					/>
-					<Field<Settings["inversion"]>
-						label="Inversion"
-						value={settings.inversion}
-						options={[
-							{ value: "all", label: "All" },
-							...inversions
-								.slice(0, chords[settings.chord].length)
-								.map((label, value) => ({ value, label })),
-						]}
-						onChange={(inversion) => change({ inversion })}
-					/>
-					{settings.chordDrill !== "One register" && (
-						<Field
-							label="Direction"
-							value={settings.direction}
-							options={named(directions)}
-							onChange={(direction) => change({ direction })}
-						/>
+					{!progression && (
+						<>
+							<Field
+								label="Chord"
+								value={settings.chord}
+								options={named(Object.keys(chords) as Chord[])}
+								onChange={(chord) =>
+									change({
+										chord,
+										inversion:
+											settings.inversion === "all"
+												? "all"
+												: Math.min(settings.inversion, chords[chord].length - 1),
+									})
+								}
+							/>
+							<Field<Settings["inversion"]>
+								label={arpeggio ? "Start on" : "Inversion"}
+								value={settings.inversion}
+								options={[
+									{ value: "all", label: arpeggio ? "Root position" : "All" },
+									...inversions
+										.slice(arpeggio ? 1 : 0, chords[settings.chord].length)
+										.map((label, index) => ({ value: index + (arpeggio ? 1 : 0), label })),
+								]}
+								onChange={(inversion) => change({ inversion })}
+							/>
+						</>
 					)}
+					{!progression && chordDrill !== "One register" && direction}
+					{arpeggio && octaves}
 				</>
 			)}
-			{settings.mode === "rhythm" && (
+			{mode === "rhythm" && (
 				<>
 					<Field
 						label="Pattern"
@@ -192,32 +206,99 @@ export function Setup({
 					/>
 				</>
 			)}
-			{settings.mode === "lick" && (
-				<Field
-					label="Lick"
-					value={settings.lick}
-					options={(Object.keys(licks) as LickId[]).map((id) => ({
-						value: id,
-						label: licks[id].name,
+			{mode === "lick" && (
+				<>
+					<Field
+						label="Lick"
+						value={settings.lick}
+						options={(Object.keys(licks) as LickId[]).map((id) => ({
+							value: id,
+							label: licks[id].name,
+						}))}
+						onChange={(lick) => change({ lick })}
+					/>
+					<Field<Settings["section"]>
+						label="Play"
+						value={settings.section}
+						options={[
+							{ value: "all", label: "Whole lick" },
+							{ value: 1, label: "Bar 1" },
+							{ value: 2, label: "Bar 2" },
+						]}
+						onChange={(section) => change({ section })}
+					/>
+				</>
+			)}
+			{hasRegister && (
+				<Field<Settings["register"]>
+					label="Start"
+					value={settings.register}
+					options={([1, 2, 3, 4, 5] as const).map((value) => ({
+						value,
+						label: `${rootName(settings, settings.root)}${value}`,
 					}))}
-					onChange={(lick) => change({ lick })}
+					onChange={(register) => change({ register })}
 				/>
 			)}
-			<Shortcut
-				label="Add this exercise to the practice queue"
-				trigger={
-					<Button
-						size="icon"
-						variant="ghost"
-						className="text-muted-foreground"
-						aria-label="Add to queue"
-						disabled={queueLocked}
-						onClick={addToQueue}
-					>
-						<ListPlus />
-					</Button>
-				}
-			/>
+			{canTime && (
+				<Shortcut
+					label="Play against a count-in and grade timing"
+					trigger={
+						<Toggle
+							className="h-9 gap-1.5 border border-border bg-card px-3 text-muted-foreground aria-pressed:bg-brand-soft aria-pressed:text-brand"
+							pressed={settings.timed}
+							onPressedChange={(timed) => change({ timed })}
+						>
+							<Timer /> In time
+						</Toggle>
+					}
+				/>
+			)}
+			{canTime && settings.timed && mode !== "lick" && (
+				<Field<Settings["subdivision"]>
+					label="Rhythm"
+					value={settings.subdivision}
+					options={([1, 2, 3, 4] as const).map((value) => ({
+						value,
+						label: subdivisions[value],
+					}))}
+					onChange={(subdivision) => change({ subdivision })}
+				/>
+			)}
+			<div className="flex items-center">
+				<Shortcut
+					label="Add this exercise to the practice queue"
+					trigger={
+						<Button
+							size="icon"
+							variant="ghost"
+							className="text-muted-foreground"
+							aria-label="Add to queue"
+							disabled={queueLocked}
+							onClick={addToQueue}
+						>
+							<ListPlus />
+						</Button>
+					}
+				/>
+				{mode !== "rhythm" && (
+					<Shortcut
+						label="Queue this exercise in all 12 keys, in your key order"
+						trigger={
+							<Button
+								size="icon"
+								variant="ghost"
+								className="text-muted-foreground"
+								aria-label="Add in all 12 keys"
+								disabled={allKeysLocked}
+								onClick={addAllKeys}
+							>
+								<ListOrdered />
+							</Button>
+						}
+					/>
+				)}
+			</div>
 		</section>
 	);
 }

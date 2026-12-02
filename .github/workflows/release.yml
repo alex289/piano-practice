@@ -115,6 +115,37 @@ jobs:
           provenance: mode=max
           sbom: true
 
+      # Runs the pushed image on each platform, emulating arm64 with QEMU, with the same
+      # hardening as compose.yaml.
+      - name: Smoke test published image
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}@${{ steps.build.outputs.digest }}
+        run: |
+          smoke() {
+            local platform=$1 timeout=$2 name="piano-smoke-${1//\//-}"
+            docker volume create "$name"
+            docker run --detach --name "$name" --platform "$platform" --pull always \
+              --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+              --volume "$name:/app/data" --publish 127.0.0.1:4187:3000 "$IMAGE"
+            for _ in $(seq "$timeout"); do
+              if curl --fail --silent http://127.0.0.1:4187/api/health; then
+                if curl --fail --silent --output /dev/null http://127.0.0.1:4187/; then
+                  echo " $platform healthy"
+                  docker rm --force "$name"
+                  return 0
+                fi
+                echo "::error::$IMAGE is healthy on $platform but the home page failed"
+                break
+              fi
+              sleep 1
+            done
+            echo "::error::$IMAGE did not start on $platform within ${timeout}s"
+            docker logs "$name"
+            return 1
+          }
+          smoke linux/amd64 60
+          smoke linux/arm64 120
+
       - name: Attest image
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:

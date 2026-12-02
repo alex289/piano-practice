@@ -15,7 +15,7 @@ jobs:
   ci:
     name: CI
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,3 +48,68 @@ jobs:
 
       - name: Run Tests
         run: pnpm test
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run Browser Tests
+        run: pnpm test:e2e
+
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: piano-practice:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Runs the image with the same hardening as compose.yaml and waits for it to report healthy.
+      - name: Smoke test image
+        env:
+          IMAGE: piano-practice:ci
+          PLATFORM: linux/amd64
+          TIMEOUT: "60"
+        run: |
+          docker volume create piano-smoke-data
+          docker run --detach --name piano-smoke --platform "$PLATFORM" \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            --volume piano-smoke-data:/app/data --publish 127.0.0.1:4187:3000 "$IMAGE"
+          for _ in $(seq "$TIMEOUT"); do
+            if curl --fail --silent http://127.0.0.1:4187/api/health; then
+              if curl --fail --silent --output /dev/null http://127.0.0.1:4187/; then
+                echo " healthy"
+                exit 0
+              fi
+              echo "::error::$IMAGE is healthy but the home page failed"
+              break
+            fi
+            sleep 1
+          done
+          echo "::error::$IMAGE did not start within ${TIMEOUT}s"
+          docker logs piano-smoke
+          exit 1

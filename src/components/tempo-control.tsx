@@ -14,6 +14,7 @@ export function TempoControl({
 	locked,
 	toggleMetronome,
 	beat,
+	error,
 	backing,
 }: {
 	bpm: number;
@@ -22,6 +23,7 @@ export function TempoControl({
 	locked: boolean;
 	toggleMetronome: () => void;
 	beat: number;
+	error: boolean;
 	backing: ComponentProps<typeof BackingControl>;
 }) {
 	const [draft, setDraft] = useState<string | null>(null);
@@ -30,11 +32,18 @@ export function TempoControl({
 		<InputGroup className="h-9 w-auto bg-card dark:bg-card">
 			<InputGroupAddon align="inline-start" className="pl-0.5">
 				<Shortcut
-					label={running ? "Stop metronome" : "Start metronome"}
+					label={
+						error
+							? "Audio could not start. Click the page, then try again."
+							: running
+								? "Stop metronome"
+								: "Start metronome"
+					}
 					keys="M"
 					trigger={
 						<Toggle
-							className="size-8 text-muted-foreground aria-pressed:bg-brand-soft aria-pressed:text-brand"
+							className="size-8 text-muted-foreground aria-pressed:bg-brand-soft aria-pressed:text-brand data-[error=true]:text-warning"
+							data-error={error}
 							aria-label={running ? "Stop metronome" : "Start metronome"}
 							pressed={running}
 							disabled={locked}
@@ -48,6 +57,8 @@ export function TempoControl({
 			<InputGroupInput
 				className="h-full w-[3ch] flex-none px-0! text-right font-mono text-sm font-semibold tabular-nums [appearance:textfield] md:text-sm [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
 				aria-label="Tempo in beats per minute"
+				title={locked ? "Stop the timed drill to change the tempo" : undefined}
+				disabled={locked}
 				type="number"
 				value={draft ?? bpm}
 				min={30}

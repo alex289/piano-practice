@@ -10,7 +10,7 @@ Self-hosted piano practice with USB MIDI and instant feedback.<br><br>
 <img src=".github/demo.png" width="820" alt="A C major scale in progress, with the next note highlighted on the piano keyboard">
 </div>
 
-Preview scales, practice inversions across the keyboard or chromatically, and learn transposable jazz and blues licks by ear. Build a practice queue, or play with a metronome and optional bass and chord backing. Use a USB MIDI piano, the on-screen keys, or your computer keyboard.
+Preview scales, practice chord inversions and ii–V–I progressions, and learn transposable jazz and blues licks by ear. Play scales and licks in time against a count-in to see whether you rush or drag, queue an exercise in all 12 keys, and track your best accuracy and tempo in each key. Use a USB MIDI piano, the on-screen keys, or your computer keyboard, with a metronome and optional bass and chord backing.
 
 ## Quick start
 
@@ -24,6 +24,6 @@ docker compose up -d --build
 
 Open [localhost:4187](http://localhost:4187) in desktop Chrome or Edge. Plug the piano into that computer, click **Connect piano**, then choose an exercise and press **Start**.
 
-Guest practice works out of the box. For saved history, configure an [OIDC provider](docs/setup.md#optional-oidc-single-sign-on). If you host remotely, use HTTPS and set `APP_URL` to the browser-facing origin. See the [setup guide](docs/setup.md) for deployment, backups, and local development.
+Guest practice works out of the box, and guest history is kept in the browser. To keep history in an account across devices, configure an [OIDC provider](docs/setup.md#optional-oidc-single-sign-on). If you host remotely, use HTTPS and set `APP_URL` to the browser-facing origin. See the [setup guide](docs/setup.md) for deployment, backups, and local development.
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT License](LICENSE)

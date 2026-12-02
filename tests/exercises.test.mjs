@@ -31,8 +31,8 @@ test("inversions use the bass and accept octave doublings or open voicings", () 
 	assert.equal(chordMatches(target, [43, 52, 60, 70, 79]), true);
 	assert.equal(chordMatches(target, [48, 55, 58, 64]), false);
 	assert.equal(chordMatches(target, [43, 52, 60, 70, 73]), false);
-	assert.equal(chordMatches(target, [43, 52, 60, 70, 79], true), false);
-	assert.equal(chordMatches(target, [55, 60, 64, 70, 79], true), true);
+	assert.equal(chordMatches(target, [43, 52, 60, 70, 79], "exact"), false);
+	assert.equal(chordMatches(target, [55, 60, 64, 70, 79], "exact"), true);
 });
 
 test("rhythm grading matches each subdivision at most once", () => {

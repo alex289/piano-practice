@@ -11,6 +11,8 @@ export function PracticeQueue({
 	complete,
 	autoAdvance,
 	toggleAutoAdvance,
+	threshold,
+	toggleThreshold,
 	start,
 	end,
 }: {
@@ -19,6 +21,8 @@ export function PracticeQueue({
 	complete: boolean;
 	autoAdvance: boolean;
 	toggleAutoAdvance: () => void;
+	threshold: boolean;
+	toggleThreshold: () => void;
 	start: () => void;
 	end: () => void;
 }) {
@@ -102,6 +106,10 @@ export function PracticeQueue({
 				<Checkbox checked={autoAdvance} onCheckedChange={toggleAutoAdvance} />
 				Auto-advance after results
 			</label>
+			<label className="flex items-center gap-2.5 text-sm text-muted-foreground data-[disabled=true]:opacity-50">
+				<Checkbox checked={threshold} onCheckedChange={toggleThreshold} disabled={!autoAdvance} />
+				Only after 90% accuracy or better
+			</label>
 			{running ? (
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<p role="status" className="text-xs text-muted-foreground">
@@ -118,9 +126,14 @@ export function PracticeQueue({
 					</Button>
 				</div>
 			) : (
-				<Button size="sm" disabled={busy} onClick={start}>
-					<Play /> Start queue
-				</Button>
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<Button size="sm" disabled={busy} onClick={start}>
+						<Play /> Start queue
+					</Button>
+					<Button size="sm" variant="ghost" className="text-muted-foreground" onClick={queue.clear}>
+						Clear queue
+					</Button>
+				</div>
 			)}
 		</div>
 	);

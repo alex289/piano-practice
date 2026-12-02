@@ -1,6 +1,6 @@
 import { AudioLines } from "lucide-react";
 import { useId } from "react";
-import { backingStyles, type Backing } from "../practice/backing";
+import { backingStyles, feels, type Backing, type Feel } from "../practice/backing";
 import { Button } from "./ui/button";
 import {
 	Popover,
@@ -18,12 +18,16 @@ export function BackingControl({
 	volume,
 	change,
 	changeVolume,
+	feel,
+	changeFeel,
 	error,
 }: {
 	backing: Backing;
 	volume: number;
 	change: (style: Backing) => void;
 	changeVolume: (volume: number) => void;
+	feel: Feel;
+	changeFeel: (feel: Feel) => void;
 	error: string;
 }) {
 	const enabled = backing !== "Off";
@@ -64,6 +68,26 @@ export function BackingControl({
 						{backingStyles.map((style) => (
 							<SelectItem key={style} value={style}>
 								{style}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={feel}
+					onValueChange={(next) => {
+						if (next !== null) {
+							changeFeel(next);
+						}
+					}}
+				>
+					<SelectTrigger aria-label="Eighth-note feel" className="w-full">
+						<span className="text-xs text-muted-foreground">Feel</span>
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{feels.map((option) => (
+							<SelectItem key={option} value={option}>
+								{option === "Auto" ? "Auto (swing for blues and licks)" : option}
 							</SelectItem>
 						))}
 					</SelectContent>

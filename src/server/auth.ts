@@ -1,9 +1,9 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { genericOAuth } from "better-auth/plugins";
-import { database } from "./db";
-import { readOidcConfig } from "./oidc-config";
-import * as schema from "./schema";
+import { database } from "./db.ts";
+import { readOidcConfig } from "./oidc-config.ts";
+import * as schema from "./schema.ts";
 
 export const appOrigin = new URL(process.env.APP_URL || "http://localhost:4187").origin;
 

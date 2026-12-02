@@ -133,9 +133,28 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 	 * The owner's queue as stored in this browser, which other tabs of the same account share. It is
 	 * the source of truth, so a tab never resends an attempt that another tab already saved.
 	 */
-	const currentQueue = useCallback(
-		(id: string) => (persisted.current ? readQueue(id) : queue.current),
-		[],
+	const currentQueue = useCallback((id: string) => {
+		const stored = readQueue(id);
+		if (persisted.current) {
+			return stored;
+		}
+		// After a failed write, this tab's copy also holds attempts that never reached storage.
+		const known = new Set(stored.map((attempt) => attempt.id));
+		return [...stored, ...queue.current.filter((attempt) => !known.has(attempt.id))];
+	}, []);
+
+	/** Shows the stored queue, which another tab may have saved or added to since. */
+	const syncQueue = useCallback(
+		(id: string) => {
+			const queued = currentQueue(id);
+			queue.current = queued;
+			setUnsaved(queued);
+			if (!queued.length) {
+				setSaveError("");
+			}
+			return queued;
+		},
+		[currentQueue],
 	);
 
 	/**
@@ -175,6 +194,8 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				queue.current = id ? readQueue(id) : [];
 				setUnsaved(queue.current);
 				setSaveError("");
+			} else if (id) {
+				syncQueue(id);
 			}
 			const waiting = unresolved.current;
 			unresolved.current = [];
@@ -187,7 +208,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				keepLocally(waiting);
 			}
 		},
-		[keepLocally, updateQueue],
+		[keepLocally, syncQueue, updateQueue],
 	);
 
 	const refresh = useCallback(
@@ -212,7 +233,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 	/** Sends unsaved attempts oldest first until the queue is empty or a request fails. */
 	const flush = useCallback(
 		async function flush(id: string): Promise<void> {
-			if (flushing.current || owner.current !== id || !currentQueue(id).length) {
+			if (flushing.current || owner.current !== id || !syncQueue(id).length) {
 				return;
 			}
 			flushing.current = true;
@@ -273,7 +294,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				}
 			}
 		},
-		[currentQueue, refresh, updateQueue],
+		[currentQueue, refresh, syncQueue, updateQueue],
 	);
 
 	useEffect(() => {
@@ -338,9 +359,10 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		}
 	}
 
+	/** Changes guest history as stored, which other guest tabs share. */
 	const updateLocal = (change: (previous: Attempt[]) => Attempt[]) => {
 		setLocal((previous) => {
-			const next = change(previous);
+			const next = change(read(localKey, localAttempts, previous));
 			write(localKey, next);
 			return next;
 		});
@@ -450,14 +472,16 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		},
 		/** Copies this browser's guest attempts into the signed-in account. */
 		uploadLocal: () => {
-			if (!userId || !local.length) {
+			// Read guest history fresh, since another tab may have added to it.
+			const guest = read(localKey, localAttempts, local);
+			if (!userId || !guest.length) {
 				return;
 			}
 			const queued = currentQueue(userId);
 			const known = new Set(queued.map((attempt) => attempt.id));
 			const next = [
 				...queued,
-				...local
+				...guest
 					.filter((attempt) => !known.has(attempt.id))
 					.map(({ id, settings, correct, mistakes, elapsedMs }) => ({
 						id,
@@ -476,7 +500,8 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				setError("Couldn’t prepare the guest attempts for upload. They are still in this browser.");
 				return;
 			}
-			updateLocal(() => []);
+			const imported = new Set(guest.map((attempt) => attempt.id));
+			updateLocal((previous) => previous.filter((attempt) => !imported.has(attempt.id)));
 			void flush(userId);
 		},
 		progress: async (settings: Settings, range: Range): Promise<KeyProgress[] | null> => {

@@ -75,7 +75,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 	const request = useRef(0);
 	const filterRef = useRef(filter);
 	const keepLocalRef = useRef(keepLocal);
-	/** The unsaved queue, also read by a flush in progress so later attempts join it. */
+	/** A copy of the stored queue for display, and the only copy if this browser can't store it. */
 	const queue = useRef<AttemptInput[]>([]);
 	/** The account the queue belongs to. A save for any other account stops. */
 	const owner = useRef<string | null>(null);
@@ -127,27 +127,38 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		setRevision((value) => value + 1);
 	}, []);
 
+	/** Whether this browser stored the queue last time. If not, the in-memory copy is the only one. */
+	const persisted = useRef(true);
 	/**
-	 * Replaces the owner's queue. Another tab may have queued attempts for the same account since
-	 * this one read it, so the stored queue is merged in, minus the attempts this tab removed.
-	 * Returns whether it was stored in this browser.
+	 * The owner's queue as stored in this browser, which other tabs of the same account share. It is
+	 * the source of truth, so a tab never resends an attempt that another tab already saved.
 	 */
-	const storeUnsaved = useCallback((id: string, next: AttemptInput[]) => {
-		if (owner.current !== id) {
-			return false;
-		}
-		const kept = new Set(next.map((attempt) => attempt.id));
-		const removed = new Set(
-			queue.current.filter((attempt) => !kept.has(attempt.id)).map((attempt) => attempt.id),
-		);
-		const merged = [
-			...next,
-			...readQueue(id).filter((attempt) => !kept.has(attempt.id) && !removed.has(attempt.id)),
-		];
-		queue.current = merged;
-		setUnsaved(merged);
-		return write(unsavedKey(id), merged);
-	}, []);
+	const currentQueue = useCallback(
+		(id: string) => (persisted.current ? readQueue(id) : queue.current),
+		[],
+	);
+
+	/**
+	 * Changes the owner's stored queue. With `required`, nothing changes unless it was stored, for a
+	 * caller that would otherwise drop the only other copy. Returns whether it was stored.
+	 */
+	const updateQueue = useCallback(
+		(id: string, change: (queued: AttemptInput[]) => AttemptInput[], required = false) => {
+			if (owner.current !== id) {
+				return false;
+			}
+			const next = change(currentQueue(id));
+			const stored = write(unsavedKey(id), next);
+			if (!stored && required) {
+				return false;
+			}
+			persisted.current = stored;
+			queue.current = next;
+			setUnsaved(next);
+			return stored;
+		},
+		[currentQueue],
+	);
 
 	/** Shows a loaded page and switches the queue to the account it belongs to. */
 	const applyPage = useCallback(
@@ -158,23 +169,25 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 			setError("");
 			const id = loaded.user?.id ?? null;
 			if (owner.current !== id) {
+				// A save error belongs to the previous account.
 				owner.current = id;
+				persisted.current = true;
 				queue.current = id ? readQueue(id) : [];
 				setUnsaved(queue.current);
+				setSaveError("");
 			}
 			const waiting = unresolved.current;
 			unresolved.current = [];
-			if (id) {
-				const known = new Set(queue.current.map((attempt) => attempt.id));
-				const fresh = waiting.filter((attempt) => !known.has(attempt.id));
-				if (fresh.length) {
-					storeUnsaved(id, [...queue.current, ...fresh]);
-				}
+			if (id && waiting.length) {
+				updateQueue(id, (queued) => {
+					const known = new Set(queued.map((attempt) => attempt.id));
+					return [...queued, ...waiting.filter((attempt) => !known.has(attempt.id))];
+				});
 			} else if (keepLocalRef.current) {
 				keepLocally(waiting);
 			}
 		},
-		[keepLocally, storeUnsaved],
+		[keepLocally, updateQueue],
 	);
 
 	const refresh = useCallback(
@@ -199,15 +212,18 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 	/** Sends unsaved attempts oldest first until the queue is empty or a request fails. */
 	const flush = useCallback(
 		async function flush(id: string): Promise<void> {
-			if (flushing.current || owner.current !== id || !queue.current.length) {
+			if (flushing.current || owner.current !== id || !currentQueue(id).length) {
 				return;
 			}
 			flushing.current = true;
 			let saved = 0;
 			let stopped = false;
 			try {
-				while (owner.current === id && queue.current.length) {
-					const attempt = queue.current[0];
+				while (owner.current === id) {
+					const attempt = currentQueue(id)[0];
+					if (!attempt) {
+						break;
+					}
 					const response = await fetch("/api/practice", {
 						method: "POST",
 						headers: { "Content-Type": "application/json", "X-Practice-User": id },
@@ -221,11 +237,13 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 					}
 					if (response.status === 401) {
 						stopped = true;
+						setError("");
 						setSaveError("Your session ended. Sign in again to save your latest attempts.");
 						return;
 					}
 					if (response.status === 409) {
 						stopped = true;
+						setError("");
 						setSaveError(switchedAccount);
 						return;
 					}
@@ -234,16 +252,14 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 						throw new Error(String(response.status));
 					}
 					saved++;
-					storeUnsaved(
-						id,
-						queue.current.filter((item) => item.id !== attempt.id),
-					);
+					updateQueue(id, (queued) => queued.filter((item) => item.id !== attempt.id));
 				}
 				if (saved) {
 					setSaveError("");
 				}
 			} catch {
 				if (owner.current === id) {
+					setError("");
 					setSaveError("Couldn’t save your latest attempts. They’ll be retried.");
 				}
 			} finally {
@@ -257,7 +273,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				}
 			}
 		},
-		[refresh, storeUnsaved],
+		[currentQueue, refresh, updateQueue],
 	);
 
 	useEffect(() => {
@@ -291,7 +307,10 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		if (!history) {
 			unresolved.current.push(attempt);
 		} else if (userId) {
-			storeUnsaved(userId, [...queue.current.filter((item) => item.id !== attempt.id), attempt]);
+			updateQueue(userId, (queued) => [
+				...queued.filter((item) => item.id !== attempt.id),
+				attempt,
+			]);
 			void flush(userId);
 		} else if (keepLocal) {
 			keepLocally([attempt]);
@@ -340,7 +359,8 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		local,
 		unsaved,
 		filter,
-		error: saveError || error,
+		// An error from something the player just did shows first, then a pending save failure.
+		error: error || saveError,
 		loadingMore,
 		revision,
 		hasMore: signedIn && loadedFilter === filter && Boolean(history?.nextCursor),
@@ -433,11 +453,12 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 			if (!userId || !local.length) {
 				return;
 			}
-			const queued = new Set(queue.current.map((attempt) => attempt.id));
+			const queued = currentQueue(userId);
+			const known = new Set(queued.map((attempt) => attempt.id));
 			const next = [
-				...queue.current,
+				...queued,
 				...local
-					.filter((attempt) => !queued.has(attempt.id))
+					.filter((attempt) => !known.has(attempt.id))
 					.map(({ id, settings, correct, mistakes, elapsedMs }) => ({
 						id,
 						settings,
@@ -451,13 +472,10 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				setError("Too many attempts are waiting to be saved. Try again once they are saved.");
 				return;
 			}
-			const ids = new Set(next.map((attempt) => attempt.id));
-			const stored = [...next, ...readQueue(userId).filter((attempt) => !ids.has(attempt.id))];
-			if (!write(unsavedKey(userId), stored)) {
+			if (!updateQueue(userId, () => next, true)) {
 				setError("Couldn’t prepare the guest attempts for upload. They are still in this browser.");
 				return;
 			}
-			storeUnsaved(userId, next);
 			updateLocal(() => []);
 			void flush(userId);
 		},

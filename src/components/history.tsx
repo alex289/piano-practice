@@ -1,9 +1,27 @@
-import { Clock3, LockKeyhole, LogIn } from "lucide-react";
+import { CircleAlert, Clock3, History as HistoryIcon, LockKeyhole, LogIn } from "lucide-react";
 import { useState } from "react";
 import type { History } from "../practice/history";
 import { accuracy, detailFor, titleFor, type Settings } from "../practice/exercises";
 import { Button } from "./ui/button";
+import { Alert, AlertAction, AlertDescription } from "./ui/alert";
 import { Badge } from "./ui/badge";
+import {
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "./ui/empty";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+
+const filters = [
+	{ value: "all", label: "All exercises" },
+	{ value: "scale", label: "Scales" },
+	{ value: "chord", label: "Chords" },
+	{ value: "rhythm", label: "Rhythm" },
+	{ value: "lick", label: "Licks" },
+];
 
 export function elapsed(ms: number) {
 	const seconds = Math.floor(ms / 1000);
@@ -30,59 +48,78 @@ export function HistoryPanel({
 	return (
 		<>
 			{error && (
-				<div
-					className="mt-4 grid justify-items-start gap-1.5 text-sm leading-relaxed text-muted-foreground"
-					role="status"
-				>
-					<p>{error}</p>
-					<Button size="sm" variant="outline" onClick={retry}>
-						Retry
-					</Button>
-				</div>
+				<Alert className="mt-4 pr-20" role="status">
+					<CircleAlert className="text-warning" />
+					<AlertDescription>{error}</AlertDescription>
+					<AlertAction>
+						<Button size="xs" variant="outline" onClick={retry}>
+							Retry
+						</Button>
+					</AlertAction>
+				</Alert>
 			)}
 			{!history && !error && (
 				<p className="mt-4 text-sm leading-relaxed text-muted-foreground">Loading history…</p>
 			)}
 			{history && !history.user && (
-				<div className="flex flex-col items-start gap-2.5 py-4 max-[1100px]:pb-0">
-					<span className="grid size-9 place-items-center rounded-lg bg-muted text-muted-foreground">
-						<LockKeyhole size={19} />
-					</span>
-					<h3 className="font-semibold">Keep your progress</h3>
-					<p className="text-sm leading-relaxed text-muted-foreground">
-						{history.authProviderId
-							? "Sign in with SSO to save your practice attempts."
-							: "You’re practicing as a guest. Configure an OIDC provider to save your attempts."}
-					</p>
+				<Empty className="px-0">
+					<EmptyHeader>
+						<EmptyMedia variant="icon">
+							<LockKeyhole />
+						</EmptyMedia>
+						<EmptyTitle>Keep your progress</EmptyTitle>
+						<EmptyDescription>
+							{history.authProviderId
+								? "Sign in with SSO to save your practice attempts."
+								: "You’re practicing as a guest. Configure an OIDC provider to save your attempts."}
+						</EmptyDescription>
+					</EmptyHeader>
 					{history.authProviderId && (
-						<Button variant="outline" size="sm" onClick={signIn}>
-							<LogIn /> Sign in with SSO
-						</Button>
+						<EmptyContent>
+							<Button variant="outline" size="sm" onClick={signIn}>
+								<LogIn /> Sign in with SSO
+							</Button>
+						</EmptyContent>
 					)}
-				</div>
+				</Empty>
 			)}
 			{history?.user && (
 				<>
-					<select
-						className="mt-4 w-full min-h-9 appearance-none rounded-md border border-border bg-background py-1.5 pl-2.5 pr-7 text-sm bg-size-[14px] bg-position-[right_8px_center] bg-no-repeat bg-[image:var(--select-chevron)]"
-						aria-label="Filter recent attempts"
+					<Select
+						items={filters}
 						value={filter}
-						onChange={(event) => setFilter(event.target.value)}
+						onValueChange={(next) => {
+							if (next !== null) {
+								setFilter(next);
+							}
+						}}
 					>
-						<option value="all">All exercises</option>
-						<option value="scale">Scales</option>
-						<option value="chord">Chords</option>
-						<option value="rhythm">Rhythm</option>
-						<option value="lick">Licks</option>
-					</select>
+						<SelectTrigger aria-label="Filter recent attempts" className="mt-4 w-full">
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{filters.map((option) => (
+								<SelectItem key={option.value} value={option.value}>
+									{option.label}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 					{!rows?.length && (
-						<p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-							{filter === "all"
-								? "Complete an exercise to see it here."
-								: "No attempts in this category."}
-						</p>
+						<Empty className="px-0">
+							<EmptyHeader>
+								<EmptyMedia variant="icon">
+									<HistoryIcon />
+								</EmptyMedia>
+								<EmptyDescription>
+									{filter === "all"
+										? "Complete an exercise to see it here."
+										: "No attempts in this category."}
+								</EmptyDescription>
+							</EmptyHeader>
+						</Empty>
 					)}
-					<ul className="mt-2 -mx-1 max-h-[345px] overflow-auto">
+					<ul className="mt-2 -mx-2">
 						{rows?.map((row) => {
 							const score = accuracy(row.correct, row.mistakes);
 							return (
@@ -90,7 +127,7 @@ export function HistoryPanel({
 									<button
 										onClick={() => load(row.settings)}
 										title="Practice this exercise again"
-										className="flex w-full items-center justify-between gap-1.5 border-b border-border px-1 py-2.5 text-left hover:bg-muted"
+										className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-muted"
 									>
 										<span className="grid min-w-0 gap-0.5">
 											<strong className="text-sm font-semibold">{titleFor(row.settings)}</strong>

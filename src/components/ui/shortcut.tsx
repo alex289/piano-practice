@@ -1,8 +1,10 @@
-import { Tooltip } from "@base-ui/react/tooltip";
 import { useId, useState, type ReactElement } from "react";
+import { Kbd } from "./kbd";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 
-export const ShortcutProvider = Tooltip.Provider;
+export const ShortcutProvider = TooltipProvider;
 
+/** A tooltip that names an action and, optionally, its keyboard shortcut. */
 export function Shortcut({
 	label,
 	keys,
@@ -15,24 +17,16 @@ export function Shortcut({
 	const id = useId();
 	const [open, setOpen] = useState(false);
 	return (
-		<Tooltip.Root open={open} onOpenChange={setOpen}>
-			<Tooltip.Trigger
+		<Tooltip open={open} onOpenChange={setOpen}>
+			<TooltipTrigger
 				render={trigger}
 				aria-keyshortcuts={keys}
 				aria-describedby={open ? id : undefined}
 			/>
-			<Tooltip.Portal>
-				<Tooltip.Positioner sideOffset={6} className="z-50">
-					<Tooltip.Popup
-						role="tooltip"
-						id={id}
-						className="flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs text-foreground shadow-md"
-					>
-						{label}
-						{keys && <kbd>{keys}</kbd>}
-					</Tooltip.Popup>
-				</Tooltip.Positioner>
-			</Tooltip.Portal>
-		</Tooltip.Root>
+			<TooltipContent id={id} role="tooltip" sideOffset={6}>
+				{label}
+				{keys && <Kbd>{keys}</Kbd>}
+			</TooltipContent>
+		</Tooltip>
 	);
 }

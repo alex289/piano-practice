@@ -1,26 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createAuthClient } from "better-auth/react";
-import {
-	AudioLines,
-	Cable,
-	ChevronDown,
-	CircleHelp,
-	Drum,
-	History as HistoryIcon,
-	ListMusic,
-	LogIn,
-	LogOut,
-	Moon,
-	Music2,
-	Piano,
-	Play,
-	Square,
-	Sun,
-} from "lucide-react";
+import { AudioLines, Cable, Drum, History as HistoryIcon, Music2, Piano } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
+import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "../components/ui/select";
 import { Shortcut, ShortcutProvider } from "../components/ui/shortcut";
-import { BackingControl } from "../components/backing-control";
+import { AppMenu } from "../components/app-menu";
+import { SessionDrawer, type SessionTab } from "../components/session-drawer";
+import { ShortcutsDialog } from "../components/shortcuts-dialog";
+import { TempoControl } from "../components/tempo-control";
 import { PracticeQueue } from "../components/practice-queue";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { HistoryPanel } from "../components/history";
@@ -51,7 +46,6 @@ function PianoPractice() {
 	const [historyError, setHistoryError] = useState("");
 	const [unsaved, setUnsaved] = useState<AttemptInput | null>(null);
 	const [metro, setMetro] = useState(false);
-	const [tempoDraft, setTempoDraft] = useState<string | null>(null);
 	const [hints, setHints] = useState(true);
 	const [sound, setSound] = useState(true);
 	const [manualOctave, setManualOctave] = useState<number | null>(null);
@@ -59,7 +53,8 @@ function PianoPractice() {
 	const [backing, setBacking] = useState<Backing>("Off");
 	const [backingVolume, setBackingVolume] = useState(65);
 	const [backingError, setBackingError] = useState("");
-	const [showQueue, setShowQueue] = useState(false);
+	const [sessionOpen, setSessionOpen] = useState(false);
+	const [sessionTab, setSessionTab] = useState<SessionTab>("history");
 	const [autoAdvance, setAutoAdvance] = useState(false);
 	const queue = usePracticeQueue();
 	const lickPreview = useLickPreview();
@@ -206,7 +201,7 @@ function PianoPractice() {
 
 	function addToQueue() {
 		queue.add(settings);
-		setShowQueue(true);
+		setSessionTab("queue");
 	}
 
 	function toggleScalePreview() {
@@ -322,7 +317,10 @@ function PianoPractice() {
 			event.ctrlKey ||
 			event.altKey ||
 			(target instanceof HTMLElement &&
-				(target.isContentEditable || target.closest("input, select, textarea")))
+				(target.isContentEditable ||
+					target.closest(
+						'input, select, textarea, [role="combobox"], [role="listbox"], [role="menu"]',
+					)))
 		) {
 			return;
 		}
@@ -330,7 +328,7 @@ function PianoPractice() {
 		if (
 			(key === " " || key === "enter") &&
 			target instanceof HTMLElement &&
-			target.closest('button, summary, a, [role="tab"]')
+			target.closest('button, summary, a, [role="tab"], [role="checkbox"]')
 		) {
 			return;
 		}
@@ -364,7 +362,7 @@ function PianoPractice() {
 			listenToLick();
 		} else if (key === "z" || key === "x") {
 			shift(key === "z" ? -1 : 1);
-		} else if (key === "?" || (key === "escape" && showHelp)) {
+		} else if (key === "?") {
 			setShowHelp((value) => !value);
 		} else if (key === "enter" && practice.phase === "complete") {
 			startExercise();
@@ -455,303 +453,240 @@ function PianoPractice() {
 		}
 	}
 
+	const queueRunning = queue.position !== null;
+	const midiLabel =
+		midi.status === "connecting"
+			? "Connecting…"
+			: midi.status === "ready"
+				? "No keyboard found"
+				: midi.status === "denied"
+					? "MIDI permission denied"
+					: midi.status === "unsupported"
+						? "MIDI unavailable"
+						: "Connect piano";
+
 	return (
 		<ShortcutProvider delay={350}>
-			<header className="border-b border-border bg-card">
-				<div className="mx-auto flex min-h-[70px] max-w-[1490px] items-center justify-between gap-4 px-6 py-3 max-[680px]:flex-col max-[680px]:items-start max-[680px]:gap-2 max-[680px]:px-3.5 max-[680px]:py-2.5">
-					<div className="flex shrink-0 items-center gap-3">
-						<img src="/logo.png" alt="" width={40} height={40} />
-						<h1 className="text-lg font-semibold tracking-tight">Piano Practice</h1>
-					</div>
-					<div className="flex flex-wrap items-center gap-2">
-						{device ? (
-							<label className="relative flex items-center gap-2 rounded-md border border-border px-2">
-								<span
-									className="size-1.5 rounded-full bg-success data-[live=true]:shadow-[0_0_10px_var(--correct)]"
-									data-live={practice.pressed.length > 0}
+			<Tabs
+				value={settings.mode}
+				onValueChange={(value) => update({ mode: value as Mode })}
+				className="min-h-dvh gap-0"
+			>
+				<header className="border-b border-border">
+					<div className="mx-auto grid max-w-[1490px] grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 px-6 py-3 [grid-template-areas:'brand_tools'_'modes_modes'] max-sm:px-3 lg:grid-cols-[1fr_auto_1fr] lg:[grid-template-areas:'brand_modes_tools']">
+						<div className="flex items-center gap-2.5 [grid-area:brand]">
+							<img src="/logo.png" alt="" width={32} height={32} className="rounded-lg" />
+							<h1 className="font-semibold tracking-tight max-sm:sr-only">Piano Practice</h1>
+						</div>
+						<TabsList
+							className="h-10! w-full [grid-area:modes] lg:w-[26rem] [&>button]:gap-1.5 [&>button[data-active]]:bg-card [&>button[data-active]]:text-foreground [&>button[data-active]]:shadow-sm [&>button[data-active]_svg]:text-brand max-sm:[&_svg]:hidden"
+							aria-label="Exercise modes"
+						>
+							{modes.map(({ id, label, icon: Icon }, index) => (
+								<Shortcut
+									key={id}
+									label={label}
+									keys={String(index + 1)}
+									trigger={
+										<TabsTrigger value={id}>
+											<Icon /> {label}
+										</TabsTrigger>
+									}
 								/>
-								<select
-									className="min-h-8 max-w-[155px] appearance-none border-0 bg-transparent p-0 text-sm"
-									aria-label="MIDI input"
+							))}
+						</TabsList>
+						<div className="flex items-center justify-end gap-1.5 [grid-area:tools]">
+							{device ? (
+								<Select
+									items={midi.inputs.map((input) => ({
+										value: input.id,
+										label: input.name || "MIDI keyboard",
+									}))}
 									value={midi.selected}
-									onChange={(event) => midi.select(event.target.value)}
+									onValueChange={(id) => {
+										if (id !== null) {
+											midi.select(id);
+										}
+									}}
 								>
-									{midi.inputs.map((input) => (
-										<option key={input.id} value={input.id}>
-											{input.name || "MIDI keyboard"}
-										</option>
-									))}
-								</select>
-								<ChevronDown size={14} />
-							</label>
-						) : (
-							<Button
-								size="sm"
-								variant="outline"
-								onClick={() => void midi.connect()}
-								disabled={midi.status === "connecting"}
-								title={
-									midi.status === "unsupported"
-										? "Use desktop Chrome over HTTPS or localhost, or play on-screen."
-										: undefined
-								}
-							>
-								<Cable />{" "}
-								{midi.status === "connecting"
-									? "Connecting…"
-									: midi.status === "ready"
-										? "No keyboard found"
-										: midi.status === "denied"
-											? "MIDI permission denied"
-											: midi.status === "unsupported"
-												? "MIDI unavailable"
-												: "Connect piano"}
-							</Button>
-						)}
-						<div className="flex h-[34px] items-center gap-1.5 rounded-md border border-border pr-2">
+									<SelectTrigger
+										aria-label="MIDI input"
+										className="max-w-[200px] gap-2 bg-card data-[size=default]:h-9 dark:bg-card dark:hover:bg-muted max-md:max-w-[120px]"
+									>
+										<span
+											className="size-2 shrink-0 rounded-full bg-success shadow-[0_0_0_3px_color-mix(in_srgb,var(--correct)_20%,transparent)] data-[live=true]:shadow-[0_0_10px_var(--correct)]"
+											data-live={practice.pressed.length > 0}
+										/>
+										<SelectValue className="truncate" />
+									</SelectTrigger>
+									<SelectContent align="end" alignItemWithTrigger={false} className="min-w-52">
+										{midi.inputs.map((input) => (
+											<SelectItem key={input.id} value={input.id}>
+												{input.name || "MIDI keyboard"}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							) : (
+								<Shortcut
+									label={
+										midi.status === "unsupported"
+											? "Use desktop Chrome over HTTPS or localhost, or play on-screen."
+											: "Connect a MIDI keyboard"
+									}
+									trigger={
+										<Button
+											size="sm"
+											variant="ghost"
+											className="h-9 text-muted-foreground"
+											onClick={() => void midi.connect()}
+											disabled={midi.status === "connecting"}
+											aria-label={midiLabel}
+										>
+											<Cable />
+											<span className="max-xl:sr-only">{midiLabel}</span>
+										</Button>
+									}
+								/>
+							)}
+							<TempoControl
+								bpm={settings.bpm}
+								changeTempo={changeTempo}
+								metronome={metro}
+								locked={rhythmRunning}
+								toggleMetronome={() => void toggleMetronome()}
+								beat={beat}
+								backing={{
+									backing,
+									volume: backingVolume,
+									change: (style) => void changeBacking(style),
+									changeVolume: setBackingVolume,
+									error: backingError,
+								}}
+							/>
 							<Shortcut
-								label={metro ? "Stop metronome" : "Start metronome"}
-								keys="M"
+								label="Practice history and queue"
 								trigger={
 									<Button
 										size="icon-sm"
 										variant="ghost"
-										aria-label={metro || rhythmRunning ? "Stop metronome" : "Start metronome"}
-										disabled={rhythmRunning}
-										onClick={() => void toggleMetronome()}
+										className="relative size-9 text-muted-foreground"
+										aria-label={
+											historyError
+												? "Practice history and queue (needs attention)"
+												: "Practice history and queue"
+										}
+										onClick={() => setSessionOpen(true)}
 									>
-										{metro || rhythmRunning ? <Square /> : <Play />}
+										<HistoryIcon />
+										{historyError ? (
+											<span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-warning ring-2 ring-background" />
+										) : (
+											queue.items.length > 0 && (
+												<Badge className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 font-mono text-[10px] tabular-nums">
+													{queue.items.length}
+												</Badge>
+											)
+										)}
 									</Button>
 								}
 							/>
-							<label className="flex items-center gap-1">
-								<input
-									className="w-[3.4rem] border-0 p-0 font-mono text-sm font-semibold tabular-nums"
-									aria-label="Tempo in beats per minute"
-									type="number"
-									value={tempoDraft ?? settings.bpm}
-									min={30}
-									max={240}
-									step={1}
-									onChange={(event) => {
-										const bpm = event.currentTarget.valueAsNumber;
-										setTempoDraft(event.currentTarget.value);
-										if (Number.isInteger(bpm) && bpm >= 30 && bpm <= 240) {
-											changeTempo(bpm);
-										}
-									}}
-									onBlur={() => setTempoDraft(null)}
-									onKeyDown={(event) => {
-										if (event.key === "Enter") {
-											event.currentTarget.blur();
-										}
-									}}
-								/>
-								<span className="text-xs text-muted-foreground">BPM</span>
-							</label>
-							<span className="ml-1 flex gap-0.5" aria-hidden="true">
-								{[0, 1, 2, 3].map((i) => (
-									<i
-										className="size-1.5 rounded-full bg-muted-foreground opacity-30 data-[lit=true]:bg-brand data-[lit=true]:opacity-100"
-										key={i}
-										data-lit={i === beat}
-									/>
-								))}
-							</span>
+							<AppMenu
+								light={light}
+								toggleTheme={changeTheme}
+								showShortcuts={() => setShowHelp(true)}
+								user={history?.user}
+								canSignIn={Boolean(history?.authProviderId)}
+								signIn={() => void signIn()}
+								signOut={() => void signOut()}
+							/>
 						</div>
-						<BackingControl
-							backing={backing}
-							volume={backingVolume}
-							change={(style) => void changeBacking(style)}
-							changeVolume={setBackingVolume}
-							error={backingError}
+					</div>
+				</header>
+				<main className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col justify-center px-6 pt-6 pb-10 max-sm:px-3 max-sm:pt-4 max-sm:pb-5">
+					<TabsContent value={settings.mode} className="flex flex-none flex-col gap-6 max-sm:gap-4">
+						<Setup
+							settings={settings}
+							change={update}
+							addToQueue={addToQueue}
+							queueLocked={queueRunning || queue.items.length >= queueLimit}
 						/>
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							aria-label={light ? "Use dark theme" : "Use light theme"}
-							onClick={changeTheme}
-						>
-							{light ? <Moon /> : <Sun />}
-						</Button>
-						<Shortcut
-							label="Keyboard shortcuts"
-							keys="?"
-							trigger={
-								<Button
-									variant="ghost"
-									size="icon-sm"
-									aria-label="Keyboard shortcuts"
-									aria-expanded={showHelp}
-									onClick={() => setShowHelp((value) => !value)}
-								>
-									<CircleHelp />
-								</Button>
+						<PracticeStage
+							settings={settings}
+							practice={practice}
+							exercise={exercise}
+							hints={hints}
+							beat={beat}
+							nextRoot={nextRoot}
+							nextExercise={nextPosition !== null ? nextInQueue : null}
+							repeat={() => startExercise()}
+							autoAdvance={autoAdvance && !listening}
+							scalePreview={scalePreview}
+							toggleScalePreview={toggleScalePreview}
+							lickPreview={lickPreview}
+							listen={listenToLick}
+							start={() => startExercise()}
+							stop={() => practice.stop()}
+							queue={
+								queue.position !== null
+									? { position: queue.position, total: queue.items.length, end: endQueue }
+									: null
 							}
 						/>
-						{history?.user ? (
-							<Button
-								variant="outline"
-								size="sm"
-								aria-label="Sign out"
-								title="Sign out"
-								onClick={() => void signOut()}
-							>
-								<LogOut />
-								<span className="max-w-[120px] truncate">{history.user.name}</span>
-							</Button>
-						) : (
-							history?.authProviderId && (
-								<Button variant="outline" size="sm" onClick={() => void signIn()}>
-									<LogIn /> Sign in
-								</Button>
-							)
-						)}
-					</div>
-				</div>
-			</header>
-			<main className="mx-auto max-w-[1490px] px-6 pt-6 pb-8 max-[680px]:px-3 max-[680px]:pt-3 max-[680px]:pb-6">
-				{showHelp && (
-					<section
-						className="min-w-0 rounded-xl border border-border bg-card mb-3 flex flex-wrap items-center gap-3 px-3 py-2 text-sm text-muted-foreground"
-						aria-label="Keyboard shortcuts"
-					>
-						<strong>Keyboard shortcuts</strong>
-						<span>
-							<kbd>Space</kbd> Start or stop
-						</span>
-						<span>
-							<kbd>R</kbd> Restart
-						</span>
-						<span>
-							<kbd>M</kbd> Metronome
-						</span>
-						<span>
-							<kbd>Shift+H</kbd> Hints
-						</span>
-						<span>
-							<kbd>V</kbd> Scale preview
-						</span>
-						<span>
-							<kbd>L</kbd> Listen to lick
-						</span>
-						<span>
-							<kbd>Enter</kbd> Again
-						</span>
-						<span>
-							<kbd>N</kbd> Next exercise or root
-						</span>
-						<span>
-							<kbd>1</kbd>–<kbd>4</kbd> Exercise mode
-						</span>
-						<Button size="sm" variant="ghost" onClick={() => setShowHelp(false)}>
-							Close
-						</Button>
-					</section>
-				)}
-				<div className="grid grid-cols-[minmax(228px,.91fr)_minmax(0,2.04fr)_minmax(231px,.91fr)] gap-4 [grid-template-areas:'setup_stage_history'_'keyboard_keyboard_keyboard'] max-[1100px]:grid-cols-[minmax(210px,1fr)_minmax(0,2.5fr)] max-[1100px]:[grid-template-areas:'setup_stage'_'keyboard_keyboard'_'history_history'] max-[680px]:grid-cols-1 max-[680px]:gap-2.5 max-[680px]:[grid-template-areas:'setup'_'stage'_'keyboard'_'history']">
-					<Setup
-						settings={settings}
-						active={active}
-						pending={practice.pending}
-						change={update}
-						start={() => startExercise()}
-						stop={() => practice.stop()}
-						addToQueue={addToQueue}
-						queueLocked={queue.position !== null || queue.items.length >= queueLimit}
+					</TabsContent>
+				</main>
+				<Keyboard
+					octave={octave}
+					shift={shift}
+					target={targets}
+					preview={preview}
+					following={rangeDrill ? manualOctave === null : null}
+					toggleFollow={() => setManualOctave(manualOctave === null ? octave : null)}
+					pressed={practice.pressed}
+					selected={practice.selected}
+					marked={practice.marked}
+					hints={hints}
+					toggleHints={() => setHints((value) => !value)}
+					sound={sound}
+					toggleSound={() => setSound((value) => !value)}
+					onNote={screenNote}
+					onRelease={practice.noteOff}
+				/>
+			</Tabs>
+			<SessionDrawer
+				open={sessionOpen}
+				onOpenChange={setSessionOpen}
+				tab={sessionTab}
+				onTabChange={setSessionTab}
+				queueCount={queue.items.length}
+				history={
+					<HistoryPanel
+						history={history}
+						error={historyError}
+						retry={() => void (unsaved ? save(unsaved) : refresh(true))}
+						signIn={() => void signIn()}
+						load={(next) => {
+							update(next);
+							setSessionOpen(false);
+						}}
 					/>
-					<section
-						className="min-w-0 rounded-xl border border-border bg-card [grid-area:stage] px-5 py-4 max-[680px]:p-3"
-						aria-label="Practice"
-					>
-						<Tabs value={settings.mode} onValueChange={(value) => update({ mode: value as Mode })}>
-							<TabsList
-								className="h-10! w-full [&>button[data-active]]:bg-brand-soft [&>button[data-active]]:text-brand max-[680px]:[&_button]:gap-1 max-[680px]:[&_button]:px-1 max-[680px]:[&_svg]:w-[13px]!"
-								aria-label="Exercise modes"
-							>
-								{modes.map(({ id, label, icon: Icon }, index) => (
-									<Shortcut
-										key={id}
-										label={label}
-										keys={String(index + 1)}
-										trigger={
-											<TabsTrigger value={id}>
-												<Icon /> {label}
-											</TabsTrigger>
-										}
-									/>
-								))}
-							</TabsList>
-							<TabsContent value={settings.mode}>
-								<PracticeStage
-									settings={settings}
-									practice={practice}
-									exercise={exercise}
-									hints={hints}
-									beat={beat}
-									nextRoot={nextRoot}
-									nextExercise={nextPosition !== null ? nextInQueue : null}
-									repeat={() => startExercise()}
-									autoAdvance={autoAdvance && !listening}
-									scalePreview={scalePreview}
-									toggleScalePreview={toggleScalePreview}
-									lickPreview={lickPreview}
-									listen={listenToLick}
-								/>
-							</TabsContent>
-						</Tabs>
-					</section>
-					<aside className="min-w-0 rounded-xl border border-border bg-card [grid-area:history] p-5 max-[680px]:p-3">
-						<div className="flex flex-wrap items-center justify-between gap-1.5">
-							<div className="flex items-center gap-2.5 text-[.96rem] font-semibold tracking-tight [&>svg]:text-brand">
-								{showQueue ? <ListMusic size={18} /> : <HistoryIcon size={18} />}
-								<h2>{showQueue ? "Practice queue" : "Recent attempts"}</h2>
-							</div>
-							<Button size="xs" variant="ghost" onClick={() => setShowQueue((value) => !value)}>
-								{showQueue
-									? "History"
-									: `Queue${queue.items.length ? ` (${queue.items.length})` : ""}`}
-							</Button>
-						</div>
-						{showQueue ? (
-							<PracticeQueue
-								queue={queue}
-								busy={active || practice.pending}
-								complete={practice.phase === "complete"}
-								autoAdvance={autoAdvance}
-								toggleAutoAdvance={() => setAutoAdvance((value) => !value)}
-								start={() => startQueued(0)}
-								end={endQueue}
-							/>
-						) : (
-							<HistoryPanel
-								history={history}
-								error={historyError}
-								retry={() => void (unsaved ? save(unsaved) : refresh(true))}
-								signIn={() => void signIn()}
-								load={update}
-							/>
-						)}
-					</aside>
-					<Keyboard
-						octave={octave}
-						shift={shift}
-						target={targets}
-						preview={preview}
-						following={rangeDrill ? manualOctave === null : null}
-						toggleFollow={() => setManualOctave(manualOctave === null ? octave : null)}
-						pressed={practice.pressed}
-						selected={practice.selected}
-						marked={practice.marked}
-						hints={hints}
-						toggleHints={() => setHints((value) => !value)}
-						sound={sound}
-						toggleSound={() => setSound((value) => !value)}
-						onNote={screenNote}
-						onRelease={practice.noteOff}
+				}
+				queue={
+					<PracticeQueue
+						queue={queue}
+						busy={active || practice.pending}
+						complete={practice.phase === "complete"}
+						autoAdvance={autoAdvance}
+						toggleAutoAdvance={() => setAutoAdvance((value) => !value)}
+						start={() => {
+							startQueued(0);
+							setSessionOpen(false);
+						}}
+						end={endQueue}
 					/>
-				</div>
-			</main>
+				}
+			/>
+			<ShortcutsDialog open={showHelp} onOpenChange={setShowHelp} />
 		</ShortcutProvider>
 	);
 }

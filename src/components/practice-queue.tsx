@@ -1,7 +1,9 @@
-import { ChevronDown, ChevronUp, ListMusic, Play, Square, X } from "lucide-react";
+import { ChevronDown, ChevronUp, ListMusic, ListPlus, Play, Square, X } from "lucide-react";
 import { detailFor, titleFor } from "../practice/exercises";
 import type { usePracticeQueue } from "../practice/use-practice-queue";
 import { Button } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "./ui/empty";
 
 export function PracticeQueue({
 	queue,
@@ -26,14 +28,19 @@ export function PracticeQueue({
 
 	if (!items.length) {
 		return (
-			<div className="flex flex-col items-start gap-2.5 pt-4 text-sm text-muted-foreground">
-				<span className="grid size-9 place-items-center rounded-lg bg-muted">
-					<ListMusic size={19} />
-				</span>
-				<p>
-					Use <strong>Add to queue</strong> in Exercise setup to build a practice session.
-				</p>
-			</div>
+			<Empty className="px-0">
+				<EmptyHeader>
+					<EmptyMedia variant="icon">
+						<ListMusic />
+					</EmptyMedia>
+					<EmptyTitle>No exercises queued</EmptyTitle>
+					<EmptyDescription>
+						Set up an exercise, then use <ListPlus className="inline size-4 align-text-bottom" />{" "}
+						<strong className="font-medium text-foreground">Add to queue</strong> next to its
+						settings to build a session.
+					</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 
@@ -41,7 +48,7 @@ export function PracticeQueue({
 		<div className="mt-4 space-y-3">
 			<ol
 				aria-label="Queued exercises"
-				className="max-h-64 divide-y divide-border overflow-auto rounded-md border border-border"
+				className="divide-y divide-border overflow-hidden rounded-lg border border-border"
 			>
 				{items.map((entry, index) => (
 					<li
@@ -91,13 +98,8 @@ export function PracticeQueue({
 					</li>
 				))}
 			</ol>
-			<label className="flex items-center gap-2 text-sm text-muted-foreground">
-				<input
-					type="checkbox"
-					className="accent-primary"
-					checked={autoAdvance}
-					onChange={toggleAutoAdvance}
-				/>
+			<label className="flex items-center gap-2.5 text-sm text-muted-foreground">
+				<Checkbox checked={autoAdvance} onCheckedChange={toggleAutoAdvance} />
 				Auto-advance after results
 			</label>
 			{running ? (

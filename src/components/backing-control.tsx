@@ -1,7 +1,17 @@
-import { Popover } from "@base-ui/react/popover";
 import { AudioLines } from "lucide-react";
+import { useId } from "react";
 import { backingStyles, type Backing } from "../practice/backing";
 import { Button } from "./ui/button";
+import {
+	Popover,
+	PopoverContent,
+	PopoverDescription,
+	PopoverHeader,
+	PopoverTitle,
+	PopoverTrigger,
+} from "./ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { Slider } from "./ui/slider";
 
 export function BackingControl({
 	backing,
@@ -16,52 +26,67 @@ export function BackingControl({
 	changeVolume: (volume: number) => void;
 	error: string;
 }) {
+	const enabled = backing !== "Off";
+	const volumeId = useId();
 	return (
-		<Popover.Root>
-			<Popover.Trigger
-				render={<Button size="sm" variant="outline" className="data-[enabled=true]:text-brand" />}
-				data-enabled={backing !== "Off"}
+		<Popover>
+			<PopoverTrigger
+				render={
+					<Button
+						size="sm"
+						variant="ghost"
+						className="gap-1.5 px-2 text-muted-foreground data-[enabled=true]:text-brand data-popup-open:bg-accent"
+					/>
+				}
+				aria-label={enabled ? `Backing track: ${backing}` : "Backing track"}
+				data-enabled={enabled}
 			>
-				<AudioLines /> Backing
-			</Popover.Trigger>
-			<Popover.Portal>
-				<Popover.Positioner sideOffset={8} align="end" className="z-40">
-					<Popover.Popup className="w-60 space-y-3 rounded-lg border border-border bg-card p-4 text-sm text-foreground shadow-lg">
-						<Popover.Title className="font-semibold">Backing track</Popover.Title>
-						<Popover.Description className="text-muted-foreground">
-							Plays during exercises at the tempo you set.
-						</Popover.Description>
-						<select
-							aria-label="Backing style"
-							className="w-full rounded-md border border-border bg-background p-2"
-							value={backing}
-							onChange={(event) => change(event.target.value as Backing)}
-						>
-							{backingStyles.map((style) => (
-								<option key={style}>{style}</option>
-							))}
-						</select>
-						<label className="flex items-center justify-between gap-3 text-muted-foreground">
-							Volume
-							<input
-								type="range"
-								min={0}
-								max={100}
-								step={5}
-								value={volume}
-								aria-valuetext={`${volume}%`}
-								onChange={(event) => changeVolume(event.target.valueAsNumber)}
-								className="min-w-0 flex-1 accent-primary"
-							/>
-						</label>
-						{error && (
-							<p role="status" className="text-warning">
-								{error}
-							</p>
-						)}
-					</Popover.Popup>
-				</Popover.Positioner>
-			</Popover.Portal>
-		</Popover.Root>
+				<AudioLines />
+				<span className="max-md:hidden">{enabled ? backing : "Backing"}</span>
+			</PopoverTrigger>
+			<PopoverContent align="end" sideOffset={8} className="w-64 gap-4 p-4">
+				<PopoverHeader>
+					<PopoverTitle>Backing track</PopoverTitle>
+					<PopoverDescription>Plays during exercises at your tempo.</PopoverDescription>
+				</PopoverHeader>
+				<Select
+					value={backing}
+					onValueChange={(style) => {
+						if (style !== null) {
+							change(style);
+						}
+					}}
+				>
+					<SelectTrigger aria-label="Backing style" className="w-full">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{backingStyles.map((style) => (
+							<SelectItem key={style} value={style}>
+								{style}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<div className="flex items-center gap-3 text-muted-foreground">
+					<span id={volumeId}>Volume</span>
+					<Slider
+						aria-labelledby={volumeId}
+						min={0}
+						max={100}
+						step={5}
+						value={[volume]}
+						onValueChange={(next) => changeVolume(Array.isArray(next) ? next[0] : next)}
+						className="flex-1"
+					/>
+					<span className="w-9 text-right font-mono text-xs tabular-nums">{volume}%</span>
+				</div>
+				{error && (
+					<p role="status" className="text-warning">
+						{error}
+					</p>
+				)}
+			</PopoverContent>
+		</Popover>
 	);
 }

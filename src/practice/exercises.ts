@@ -528,6 +528,10 @@ export const isTimed = (settings: Settings) =>
 const swingBeat = (beat: number) =>
 	beat - Math.floor(beat) === 0.5 ? Math.floor(beat) + 2 / 3 : beat;
 
+/** Swings a part written in eighths. Sixteenths and triplets stay as written. */
+const swingTimes = (times: number[], swing: boolean) =>
+	swing && times.every((time) => Number.isInteger(time * 2)) ? times.map(swingBeat) : times;
+
 /**
  * Lowers the octave count until a scale or arpeggio fits the keyboard, since a 49-key
  * keyboard can't play four octaves from every root.
@@ -557,7 +561,7 @@ export function exerciseFor(
 ): Exercise {
 	const settings = fitSettings(requested, range);
 	if (settings.mode === "rhythm") {
-		return { kind: "rhythm", beats: beatsFor(settings) };
+		return { kind: "rhythm", beats: swingTimes(beatsFor(settings), swing) };
 	}
 	if (settings.mode === "chord" && settings.chordDrill !== "Arpeggio") {
 		return {
@@ -578,8 +582,7 @@ export function exerciseFor(
 		settings.mode === "lick"
 			? lickNotes(settings).map(([beat]) => beat)
 			: notes.map((_, index) => index / settings.subdivision);
-	const swung = swing && (settings.mode === "lick" || settings.subdivision === 2);
-	const times = swung ? straight.map(swingBeat) : straight;
+	const times = swingTimes(straight, swing);
 	const last = times.at(-1) ?? 0;
 	const length =
 		settings.mode === "lick"

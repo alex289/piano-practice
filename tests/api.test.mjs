@@ -261,6 +261,10 @@ test("deleting removes only the signed-in user's attempts", async () => {
 		`bob:${first.id}`,
 	]);
 
+	// A tab still showing Bob's history can't delete Alice's after she signs in elsewhere.
+	assert.equal((await remove("all=1", { headers: { "x-practice-user": "bob" } })).status, 409);
+	assert.equal(state.db.select().from(attempt).all().length, 2);
+
 	assert.equal((await remove("all=1")).status, 204);
 	assert.deepEqual(
 		state.db

@@ -156,6 +156,8 @@ test("timed drills place notes on subdivisions and lick bars", () => {
 	assert.deepEqual(swung.times.slice(0, 3), [0, 2 / 3, 1]);
 	const triplets = exerciseFor({ ...defaults, timed: true, subdivision: 3 }, undefined, true);
 	assert.deepEqual(triplets.times.slice(0, 2), [0, 1 / 3]);
+	const rhythm = { ...defaults, mode: "rhythm", pattern: "Eighth notes", bars: 1 };
+	assert.deepEqual(exerciseFor(rhythm, undefined, true).beats.slice(0, 3), [0, 2 / 3, 1]);
 });
 
 test("settings saved by older releases still load", () => {

@@ -197,7 +197,7 @@ test("a released note can start the next chord right away", () => {
 
 test("calibration measures a delay larger than the normal hit window", () => {
 	const settings = { ...defaults, mode: "rhythm", pattern: "Quarter notes", bars: 2, bpm: 80 };
-	const run = createRun("run", settings, exerciseFor(settings), 0, true);
+	const run = createRun("run", settings, exerciseFor(settings), 0, { calibrate: true });
 	for (let beat = 0; beat < 8; beat++) {
 		press(run, 60, beat * 750 + 200, 80, config);
 		advanceClock(run, beat * 750 + 260, config);

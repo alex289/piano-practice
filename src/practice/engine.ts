@@ -55,6 +55,8 @@ export type Run = {
 	recent: { at: number; classes: number[] } | null;
 	/** A calibration run accepts hits far from the beat, since measuring that offset is its job. */
 	calibrate: boolean;
+	/** Whether offbeat eighths were swung, so the backing keeps the feel the run is graded with. */
+	swing: boolean;
 	lastHit: number | null;
 	done: boolean;
 	/** When the run finished. */
@@ -79,7 +81,7 @@ export function createRun(
 	settings: Settings,
 	exercise: Exercise,
 	startAt: number,
-	calibrate = false,
+	{ calibrate = false, swing = false }: { calibrate?: boolean; swing?: boolean } = {},
 ): Run {
 	return {
 		id,
@@ -101,6 +103,7 @@ export function createRun(
 		pendingStart: null,
 		recent: null,
 		calibrate,
+		swing,
 		lastHit: null,
 		done: false,
 		endAt: null,

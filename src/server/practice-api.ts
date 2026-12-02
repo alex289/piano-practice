@@ -185,10 +185,17 @@ export function createPracticeApi({ db, getSession, appOrigin, authProviderId }:
 		return Response.json(body, { headers: noStore(headers) });
 	}
 
+	/** Whether the client acted for a different account than the one signed in now. */
+	const switched = (request: Request, userId: string) => {
+		const expected = request.headers.get("x-practice-user");
+		return expected !== null && expected !== userId;
+	};
+
 	/**
 	 * `POST /api/practice` with an {@link attemptInput} body. Retrying the same ID is a no-op. An
 	 * `X-Practice-User` header names the account the attempt was recorded for. If another account
 	 * is signed in now, the attempt is refused with 409 so it isn't saved to the wrong account.
+	 * Deleting honors the same header.
 	 */
 	async function save(request: Request) {
 		if (request.headers.get("origin") !== appOrigin) {
@@ -198,8 +205,7 @@ export function createPracticeApi({ db, getSession, appOrigin, authProviderId }:
 		if (!session) {
 			return empty(401, headers);
 		}
-		const expected = request.headers.get("x-practice-user");
-		if (expected !== null && expected !== session.user.id) {
+		if (switched(request, session.user.id)) {
 			return empty(409, headers);
 		}
 		const result = attemptInput.safeParse(await readJson(request));
@@ -227,6 +233,9 @@ export function createPracticeApi({ db, getSession, appOrigin, authProviderId }:
 			return empty(400, headers);
 		}
 		const userId = session.user.id;
+		if (switched(request, userId)) {
+			return empty(409, headers);
+		}
 		db.delete(attempt)
 			.where(
 				"id" in query.data

@@ -168,13 +168,11 @@ export function usePractice({
 			}
 			startAt = performance.now() + countInLead + (4 * 60_000) / next.bpm;
 		}
-		const run = createRun(
-			randomId(),
-			next,
-			exerciseFor(next, range, swingFor(next, feel)),
-			startAt,
-			calibration.current,
-		);
+		const swing = swingFor(next, feel);
+		const run = createRun(randomId(), next, exerciseFor(next, range, swing), startAt, {
+			calibrate: calibration.current,
+			swing,
+		});
 		active.current = run;
 		setFeedback({
 			kind: "neutral",

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import type { Mode, Settings } from "./exercises";
 import { attemptsToCsv, attemptsToJson } from "./export";
@@ -10,8 +10,8 @@ const localKey = "piano-practice-local-history";
 const unsavedKey = (userId: string) => `piano-practice-unsaved:${userId}`;
 const localLimit = 500;
 const localAttempts = z.array(attemptInput.extend({ createdAt: z.string() })).max(localLimit);
-// Room for a full guest import plus attempts recorded while offline.
-const unsavedAttempts = z.array(attemptInput).max(localLimit * 2);
+/** Room for a full guest import plus attempts recorded while offline. */
+const queueLimit = localLimit * 2;
 
 function read<T>(key: string, schema: z.ZodType<T>, fallback: T): T {
 	try {
@@ -23,11 +23,22 @@ function read<T>(key: string, schema: z.ZodType<T>, fallback: T): T {
 	}
 }
 
+/** An account's unsaved attempts. An entry that no longer validates is skipped, not the queue. */
+function readQueue(userId: string): AttemptInput[] {
+	const saved = read(unsavedKey(userId), z.array(z.unknown()), []);
+	return saved.flatMap((entry) => {
+		const parsed = attemptInput.safeParse(entry);
+		return parsed.success ? [parsed.data] : [];
+	});
+}
+
+/** Returns whether the value was stored, so callers can keep the only other copy if not. */
 function write(key: string, value: unknown) {
 	try {
 		localStorage.setItem(key, JSON.stringify(value));
+		return true;
 	} catch {
-		// Kept in memory for this tab.
+		return false;
 	}
 }
 
@@ -38,12 +49,17 @@ function download(name: string, type: string, body: string) {
 	setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const switchedAccount =
+	"A different account is signed in now. Attempts from the previous account stay in this browser until it signs in again.";
+
 /**
  * Practice history for a signed-in account, or in this browser for guests. Attempts that
  * fail to save are kept per account and retried until the server accepts them.
  */
 export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 	const [history, setHistory] = useState<History | null>(null);
+	/** The filter the loaded list and its cursor belong to. */
+	const [loadedFilter, setLoadedFilter] = useState<HistoryFilter>("all");
 	const [filter, setFilterState] = useState<HistoryFilter>("all");
 	const [error, setError] = useState("");
 	const [loadingMore, setLoadingMore] = useState(false);
@@ -51,16 +67,24 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 	const [local, setLocal] = useState<Attempt[]>([]);
 	/** Changes whenever stored attempts may have changed, even if the visible count stays the same. */
 	const [revision, setRevision] = useState(0);
-	/** Bumped to retry the first load, which also settles attempts finished before it. */
+	/** Bumped to retry the first load. */
 	const [loadAttempt, setLoadAttempt] = useState(0);
 	/** The latest list request, so a slower earlier response can't replace a newer one. */
 	const request = useRef(0);
+	const filterRef = useRef(filter);
+	const keepLocalRef = useRef(keepLocal);
 	/** The unsaved queue, also read by a flush in progress so later attempts join it. */
 	const queue = useRef<AttemptInput[]>([]);
-	/** Attempts finished before the first history response said who is signed in. */
+	/** The account the queue belongs to. A save for any other account stops. */
+	const owner = useRef<string | null>(null);
+	/** Attempts finished before a history response said who is signed in. */
 	const unresolved = useRef<AttemptInput[]>([]);
 	const userId = history?.user?.id ?? null;
 	const flushing = useRef(false);
+
+	useEffect(() => {
+		keepLocalRef.current = keepLocal;
+	}, [keepLocal]);
 
 	useEffect(() => {
 		// oxlint-disable-next-line react/set-state-in-effect -- Read browser storage after hydration.
@@ -82,30 +106,6 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		return (await response.json()) as History;
 	}, []);
 
-	const refresh = useCallback(
-		async (mode: HistoryFilter = filter) => {
-			const id = ++request.current;
-			try {
-				const loaded = await fetchPage(mode);
-				if (id !== request.current) {
-					return true;
-				}
-				setHistory(loaded);
-				setRevision((value) => value + 1);
-				setError("");
-				if (!loaded.user) {
-					queue.current = [];
-					setUnsaved([]);
-				}
-				return true;
-			} catch {
-				setError("Couldn’t load your practice history.");
-				return false;
-			}
-		},
-		[fetchPage, filter],
-	);
-
 	const keepLocally = useCallback((attempts: AttemptInput[]) => {
 		if (!attempts.length) {
 			return;
@@ -125,11 +125,62 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		setRevision((value) => value + 1);
 	}, []);
 
+	/** Replaces the owner's queue. Returns whether it was stored in this browser. */
 	const storeUnsaved = useCallback((id: string, next: AttemptInput[]) => {
+		if (owner.current !== id) {
+			return false;
+		}
 		queue.current = next;
 		setUnsaved(next);
-		write(unsavedKey(id), next);
+		return write(unsavedKey(id), next);
 	}, []);
+
+	/** Shows a loaded page and switches the queue to the account it belongs to. */
+	const applyPage = useCallback(
+		(loaded: History, mode: HistoryFilter) => {
+			setHistory(loaded);
+			setLoadedFilter(mode);
+			setRevision((value) => value + 1);
+			setError("");
+			const id = loaded.user?.id ?? null;
+			if (owner.current !== id) {
+				owner.current = id;
+				queue.current = id ? readQueue(id) : [];
+				setUnsaved(queue.current);
+			}
+			const waiting = unresolved.current;
+			unresolved.current = [];
+			if (id) {
+				const known = new Set(queue.current.map((attempt) => attempt.id));
+				const fresh = waiting.filter((attempt) => !known.has(attempt.id));
+				if (fresh.length) {
+					storeUnsaved(id, [...queue.current, ...fresh]);
+				}
+			} else if (keepLocalRef.current) {
+				keepLocally(waiting);
+			}
+		},
+		[keepLocally, storeUnsaved],
+	);
+
+	const refresh = useCallback(
+		async (mode: HistoryFilter = filterRef.current) => {
+			const id = ++request.current;
+			try {
+				const loaded = await fetchPage(mode);
+				if (id === request.current) {
+					applyPage(loaded, mode);
+				}
+				return true;
+			} catch {
+				if (id === request.current) {
+					setError("Couldn’t load your practice history.");
+				}
+				return false;
+			}
+		},
+		[fetchPage, applyPage],
+	);
 
 	/** Sends unsaved attempts oldest first until the queue is empty or a request fails. */
 	const flush = useCallback(
@@ -139,8 +190,9 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 			}
 			flushing.current = true;
 			let saved = 0;
+			let stopped = false;
 			try {
-				while (queue.current.length) {
+				while (owner.current === id && queue.current.length) {
 					const attempt = queue.current[0];
 					const response = await fetch("/api/practice", {
 						method: "POST",
@@ -148,13 +200,13 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 						body: JSON.stringify(attempt),
 					});
 					if (response.status === 401) {
+						stopped = true;
 						setError("Your session ended. Sign in again to save your latest attempts.");
 						return;
 					}
 					if (response.status === 409) {
-						setError(
-							"A different account is signed in now. Reload the page. These attempts stay saved for the account that played them.",
-						);
+						stopped = true;
+						setError(switchedAccount);
 						return;
 					}
 					// The server rejects an invalid attempt every time, so it is dropped, not retried.
@@ -162,6 +214,11 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 						throw new Error(String(response.status));
 					}
 					saved++;
+					// The account changed while this request ran. Its stored queue keeps the attempt,
+					// which is a no-op to save again.
+					if (owner.current !== id) {
+						return;
+					}
 					storeUnsaved(
 						id,
 						queue.current.filter((item) => item.id !== attempt.id),
@@ -172,7 +229,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				setError("Couldn’t save your latest attempts. They’ll be retried.");
 			} finally {
 				flushing.current = false;
-				if (saved) {
+				if (saved && !stopped) {
 					void refresh();
 				}
 			}
@@ -180,43 +237,29 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		[refresh, storeUnsaved],
 	);
 
-	const resolve = useEffectEvent((loaded: History) => {
-		const waiting = unresolved.current;
-		unresolved.current = [];
-		if (loaded.user) {
-			const id = loaded.user.id;
-			const stored = read(unsavedKey(id), unsavedAttempts, []);
-			const known = new Set(stored.map((attempt) => attempt.id));
-			const next = [...stored, ...waiting.filter((attempt) => !known.has(attempt.id))];
-			storeUnsaved(id, next);
-			void flush(id);
-		} else if (keepLocal) {
-			keepLocally(waiting);
-		}
-	});
-
 	useEffect(() => {
 		const id = ++request.current;
 		void (async () => {
 			try {
 				const loaded = await fetchPage("all");
 				if (id === request.current) {
-					setHistory(loaded);
-					setRevision((value) => value + 1);
-					setError("");
+					applyPage(loaded, "all");
 				}
-				resolve(loaded);
 			} catch {
-				setError("Couldn’t load your practice history.");
+				if (id === request.current) {
+					setError("Couldn’t load your practice history.");
+				}
 			}
 		})();
-	}, [fetchPage, loadAttempt]);
+	}, [fetchPage, applyPage, loadAttempt]);
 
+	// Save the signed-in account's waiting attempts on sign-in, on an account change, and online.
 	useEffect(() => {
 		if (!userId) {
 			return;
 		}
 		const retry = () => void flush(userId);
+		retry();
 		window.addEventListener("online", retry);
 		return () => window.removeEventListener("online", retry);
 	}, [userId, flush]);
@@ -232,9 +275,18 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		}
 	}
 
-	async function mutate(request: () => Promise<Response>, failure: string) {
+	/** Deletes for the account on screen. The server refuses if another account signed in since. */
+	async function mutate(path: string, failure: string) {
 		try {
-			const response = await request();
+			const response = await fetch(path, {
+				method: "DELETE",
+				headers: userId ? { "X-Practice-User": userId } : {},
+			});
+			if (response.status === 409) {
+				await refresh();
+				setError(`${switchedAccount} Nothing was deleted.`);
+				return;
+			}
 			if (!response.ok) {
 				throw new Error(String(response.status));
 			}
@@ -268,7 +320,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		error,
 		loadingMore,
 		revision,
-		hasMore: signedIn && Boolean(history?.nextCursor),
+		hasMore: signedIn && loadedFilter === filter && Boolean(history?.nextCursor),
 		refresh: () => refresh(),
 		report: setError,
 		record,
@@ -278,25 +330,28 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				setLoadAttempt((value) => value + 1);
 				return;
 			}
-			if (userId) {
-				void flush(userId);
-			}
-			void refresh();
+			// Refreshing first picks up the account signed in now, and its own waiting attempts.
+			void (async () => {
+				if ((await refresh()) && owner.current) {
+					void flush(owner.current);
+				}
+			})();
 		},
 		setFilter: (mode: HistoryFilter) => {
+			filterRef.current = mode;
 			setFilterState(mode);
 			if (signedIn) {
 				void refresh(mode);
 			}
 		},
 		loadMore: async () => {
-			if (!history?.nextCursor) {
+			if (!history?.nextCursor || loadedFilter !== filter) {
 				return;
 			}
 			setLoadingMore(true);
 			const id = request.current;
 			try {
-				const page = await fetchPage(filter, history.nextCursor);
+				const page = await fetchPage(loadedFilter, history.nextCursor);
 				// A refresh or filter change since this request started makes the page stale.
 				if (id !== request.current) {
 					return;
@@ -305,27 +360,23 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 					previous ? { ...page, attempts: [...previous.attempts, ...page.attempts] } : page,
 				);
 			} catch {
-				setError("Couldn’t load older attempts.");
+				if (id === request.current) {
+					setError("Couldn’t load older attempts.");
+				}
 			} finally {
 				setLoadingMore(false);
 			}
 		},
 		remove: (id: string) => {
 			if (signedIn) {
-				void mutate(
-					() => fetch(`/api/practice?id=${encodeURIComponent(id)}`, { method: "DELETE" }),
-					"Couldn’t delete that attempt.",
-				);
+				void mutate(`/api/practice?id=${encodeURIComponent(id)}`, "Couldn’t delete that attempt.");
 			} else {
 				updateLocal((previous) => previous.filter((attempt) => attempt.id !== id));
 			}
 		},
 		removeAll: () => {
 			if (signedIn) {
-				void mutate(
-					() => fetch("/api/practice?all=1", { method: "DELETE" }),
-					"Couldn’t delete your history.",
-				);
+				void mutate("/api/practice?all=1", "Couldn’t delete your history.");
 			} else {
 				updateLocal(() => []);
 			}
@@ -350,7 +401,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				return;
 			}
 			const queued = new Set(queue.current.map((attempt) => attempt.id));
-			storeUnsaved(userId, [
+			const next = [
 				...queue.current,
 				...local
 					.filter((attempt) => !queued.has(attempt.id))
@@ -361,7 +412,16 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 						mistakes,
 						elapsedMs,
 					})),
-			]);
+			];
+			// Guest attempts are cleared only once the retry queue holds them in this browser.
+			if (next.length > queueLimit) {
+				setError("Too many attempts are waiting to be saved. Try again once they are saved.");
+				return;
+			}
+			if (!storeUnsaved(userId, next)) {
+				setError("Couldn’t prepare the guest attempts for upload. They are still in this browser.");
+				return;
+			}
 			updateLocal(() => []);
 			void flush(userId);
 		},

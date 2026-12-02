@@ -131,10 +131,12 @@ function PianoPractice() {
 	const practice = usePractice({ settings, range, config, feel: prefs.feel, onFinish });
 	const active = practice.phase === "active";
 	const view = practice.view;
-	const runSettings = view?.settings ?? settings;
+	/** The settings as they will run, with octaves that fit the keyboard. */
+	const fitted = useMemo(() => fitSettings(settings, range), [settings, range]);
+	const runSettings = view?.settings ?? fitted;
 	const planned = useMemo(
-		() => exerciseFor(settings, range, swingFor(settings, prefs.feel)),
-		[settings, range, prefs.feel],
+		() => exerciseFor(fitted, range, swingFor(fitted, prefs.feel)),
+		[fitted, range, prefs.feel],
 	);
 	const maxOctaves = useMemo(
 		() => fitSettings({ ...settings, octaves: 4 }, range).octaves,
@@ -159,7 +161,11 @@ function PianoPractice() {
 				? Math.min(5, octaveOf(lowestNote))
 				: octaveOf(lowestNote));
 	const listening = lickPreview.status === "playing" || lickPreview.status === "loading";
-	const swing = swingFor(runSettings, prefs.feel);
+	// A timed run keeps the feel it is graded with, even if the feel changes mid-run.
+	const swing =
+		active && view && timedLength(view.exercise, view.settings) !== null
+			? view.swing
+			: swingFor(runSettings, prefs.feel);
 	const timedRun = active && view ? timedLength(view.exercise, view.settings) : null;
 	const transport = usePracticeAudio({
 		// An untimed run follows tempo changes. A timed run keeps the tempo it is graded at.
@@ -197,6 +203,15 @@ function PianoPractice() {
 			{ ...settings, mode: "rhythm", pattern: "Quarter notes", bars: 2, bpm: 80 },
 			{ calibrate: true },
 		);
+	}
+
+	/** Runs the current exercise again, or recalibrates after a calibration run. */
+	function again() {
+		if (practice.calibrating) {
+			calibrate();
+		} else {
+			startExercise();
+		}
 	}
 
 	async function prepareQueueAudio() {
@@ -310,7 +325,7 @@ function PianoPractice() {
 			: null;
 
 	function addToQueue() {
-		if (queue.add(settings)) {
+		if (queue.add(fitted)) {
 			setNotice(
 				`Added ${settings.mode === "rhythm" ? settings.pattern : "this exercise"} to the queue.`,
 			);
@@ -320,7 +335,7 @@ function PianoPractice() {
 
 	function addAllKeys() {
 		const roots = rootsInCycle(settings.root, prefs.keyCycle);
-		if (queue.add(...roots.map((root) => ({ ...settings, root })))) {
+		if (queue.add(...roots.map((root) => fitSettings({ ...settings, root }, range)))) {
 			setNotice(`Added 12 keys to the queue (${prefs.keyCycle.toLowerCase()}).`);
 			setSessionTab("queue");
 		}
@@ -346,7 +361,7 @@ function PianoPractice() {
 				backingVolume: prefs.backingVolume / 100,
 				previewVolume: prefs.previewVolume / 100,
 				clickVolume: prefs.clickVolume / 100,
-				swing,
+				swing: swingFor(settings, prefs.feel),
 			});
 		}
 	}
@@ -491,7 +506,7 @@ function PianoPractice() {
 				startExercise();
 			}
 		} else if (key === "r" && active) {
-			startExercise();
+			again();
 		} else if (key === "m") {
 			void toggleMetronome();
 		} else if (key === "v" && settings.mode === "scale" && practice.phase === "idle") {
@@ -505,7 +520,7 @@ function PianoPractice() {
 		} else if (key === ",") {
 			setShowPreferences(true);
 		} else if (key === "enter" && practice.phase === "complete") {
-			startExercise();
+			again();
 		} else if (key === "n" && practice.phase === "complete") {
 			if (nextPosition !== null) {
 				nextInQueue();
@@ -723,7 +738,7 @@ function PianoPractice() {
 									: rootName(settings, nextRoot(settings.root, prefs.keyCycle))
 							}
 							nextExercise={nextPosition !== null ? nextInQueue : null}
-							repeat={() => (practice.calibrating ? calibrate() : startExercise())}
+							repeat={again}
 							countdown={countdown}
 							scalePreview={scalePreview}
 							toggleScalePreview={toggleScalePreview}
@@ -733,7 +748,7 @@ function PianoPractice() {
 							toggleLoopPreview={() =>
 								updatePrefs((previous) => ({ loopPreview: !previous.loopPreview }))
 							}
-							start={() => startExercise()}
+							start={again}
 							stop={() => practice.stop()}
 							queue={
 								queue.position !== null
@@ -781,7 +796,7 @@ function PianoPractice() {
 				history={
 					<HistoryPanel
 						history={history}
-						settings={settings}
+						settings={fitted}
 						open={sessionOpen && sessionTab === "history"}
 						keepLocal={prefs.localHistory}
 						signIn={() => void signIn()}

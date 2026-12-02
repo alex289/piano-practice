@@ -413,7 +413,7 @@ export function PracticeStage({
 						</strong>
 						<p className="mt-0.5 text-sm text-muted-foreground">
 							{practice.calibrating
-								? "Tap any key exactly on each click. Your average offset becomes the timing adjustment."
+								? "Tap any key exactly on each click. Your typical offset becomes the timing adjustment."
 								: current
 									? `${inversions[current.inversion]}${chordGuidance ? ` · ${chordGuidance}` : ""}`
 									: rhythm

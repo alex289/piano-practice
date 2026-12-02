@@ -62,6 +62,8 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 	const [loadedFilter, setLoadedFilter] = useState<HistoryFilter>("all");
 	const [filter, setFilterState] = useState<HistoryFilter>("all");
 	const [error, setError] = useState("");
+	/** A failed save, kept apart from load errors so refreshing the list doesn't hide it. */
+	const [saveError, setSaveError] = useState("");
 	const [loadingMore, setLoadingMore] = useState(false);
 	const [unsaved, setUnsaved] = useState<AttemptInput[]>([]);
 	const [local, setLocal] = useState<Attempt[]>([]);
@@ -125,14 +127,26 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		setRevision((value) => value + 1);
 	}, []);
 
-	/** Replaces the owner's queue. Returns whether it was stored in this browser. */
+	/**
+	 * Replaces the owner's queue. Another tab may have queued attempts for the same account since
+	 * this one read it, so the stored queue is merged in, minus the attempts this tab removed.
+	 * Returns whether it was stored in this browser.
+	 */
 	const storeUnsaved = useCallback((id: string, next: AttemptInput[]) => {
 		if (owner.current !== id) {
 			return false;
 		}
-		queue.current = next;
-		setUnsaved(next);
-		return write(unsavedKey(id), next);
+		const kept = new Set(next.map((attempt) => attempt.id));
+		const removed = new Set(
+			queue.current.filter((attempt) => !kept.has(attempt.id)).map((attempt) => attempt.id),
+		);
+		const merged = [
+			...next,
+			...readQueue(id).filter((attempt) => !kept.has(attempt.id) && !removed.has(attempt.id)),
+		];
+		queue.current = merged;
+		setUnsaved(merged);
+		return write(unsavedKey(id), merged);
 	}, []);
 
 	/** Shows a loaded page and switches the queue to the account it belongs to. */
@@ -207,12 +221,12 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 					}
 					if (response.status === 401) {
 						stopped = true;
-						setError("Your session ended. Sign in again to save your latest attempts.");
+						setSaveError("Your session ended. Sign in again to save your latest attempts.");
 						return;
 					}
 					if (response.status === 409) {
 						stopped = true;
-						setError(switchedAccount);
+						setSaveError(switchedAccount);
 						return;
 					}
 					// The server rejects an invalid attempt every time, so it is dropped, not retried.
@@ -226,12 +240,11 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 					);
 				}
 				if (saved) {
-					setError("");
+					setSaveError("");
 				}
 			} catch {
-				stopped = true;
 				if (owner.current === id) {
-					setError("Couldn’t save your latest attempts. They’ll be retried.");
+					setSaveError("Couldn’t save your latest attempts. They’ll be retried.");
 				}
 			} finally {
 				flushing.current = false;
@@ -327,7 +340,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		local,
 		unsaved,
 		filter,
-		error,
+		error: saveError || error,
 		loadingMore,
 		revision,
 		hasMore: signedIn && loadedFilter === filter && Boolean(history?.nextCursor),
@@ -336,6 +349,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		record,
 		retry: () => {
 			setError("");
+			setSaveError("");
 			if (!history) {
 				setLoadAttempt((value) => value + 1);
 				return;
@@ -437,7 +451,9 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				setError("Too many attempts are waiting to be saved. Try again once they are saved.");
 				return;
 			}
-			if (!write(unsavedKey(userId), next)) {
+			const ids = new Set(next.map((attempt) => attempt.id));
+			const stored = [...next, ...readQueue(userId).filter((attempt) => !ids.has(attempt.id))];
+			if (!write(unsavedKey(userId), stored)) {
 				setError("Couldn’t prepare the guest attempts for upload. They are still in this browser.");
 				return;
 			}

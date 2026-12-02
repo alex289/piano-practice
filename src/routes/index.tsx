@@ -325,7 +325,9 @@ function PianoPractice() {
 			: null;
 
 	function addToQueue() {
-		if (queue.add(fitted)) {
+		// Queued as requested. Each entry is fitted to the keyboard when it starts, so the queue and
+		// the progress grid stay on the same exercise family.
+		if (queue.add(settings)) {
 			setNotice(
 				`Added ${settings.mode === "rhythm" ? settings.pattern : "this exercise"} to the queue.`,
 			);
@@ -335,7 +337,7 @@ function PianoPractice() {
 
 	function addAllKeys() {
 		const roots = rootsInCycle(settings.root, prefs.keyCycle);
-		if (queue.add(...roots.map((root) => fitSettings({ ...settings, root }, range)))) {
+		if (queue.add(...roots.map((root) => ({ ...settings, root })))) {
 			setNotice(`Added 12 keys to the queue (${prefs.keyCycle.toLowerCase()}).`);
 			setSessionTab("queue");
 		}

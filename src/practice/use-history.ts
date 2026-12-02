@@ -108,39 +108,67 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		return (await response.json()) as History;
 	}, []);
 
-	const keepLocally = useCallback((attempts: AttemptInput[]) => {
-		if (!attempts.length) {
-			return;
-		}
-		const createdAt = new Date().toISOString();
-		setLocal((previous) => {
-			const known = new Set(previous.map((attempt) => attempt.id));
-			const next = [
-				...attempts
-					.filter((attempt) => !known.has(attempt.id))
-					.map((attempt) => ({ ...attempt, createdAt })),
-				...previous,
-			].slice(0, localLimit);
-			write(localKey, next);
+	/** Whether guest history was stored last time. If not, this tab also holds unstored attempts. */
+	const localPersisted = useRef(true);
+
+	/**
+	 * Applies a change to guest history as stored, which other guest tabs share, keeping this tab's
+	 * attempts that a failed write never stored.
+	 */
+	const changeLocal = useCallback((change: (previous: Attempt[]) => Attempt[]) => {
+		setLocal((memory) => {
+			const stored = read(localKey, localAttempts, memory);
+			const known = new Set(stored.map((attempt) => attempt.id));
+			const base = localPersisted.current
+				? stored
+				: [...memory.filter((attempt) => !known.has(attempt.id)), ...stored];
+			const next = change(base);
+			localPersisted.current = write(localKey, next);
 			return next;
 		});
 		setRevision((value) => value + 1);
 	}, []);
 
+	const keepLocally = useCallback(
+		(attempts: AttemptInput[]) => {
+			if (!attempts.length) {
+				return;
+			}
+			const createdAt = new Date().toISOString();
+			changeLocal((previous) => {
+				const known = new Set(previous.map((attempt) => attempt.id));
+				return [
+					...attempts
+						.filter((attempt) => !known.has(attempt.id))
+						.map((attempt) => ({ ...attempt, createdAt })),
+					...previous,
+				].slice(0, localLimit);
+			});
+		},
+		[changeLocal],
+	);
+
 	/** Whether this browser stored the queue last time. If not, the in-memory copy is the only one. */
 	const persisted = useRef(true);
+	/** Attempts the server confirmed, never sent again even if removing them from storage failed. */
+	const acknowledged = useRef(new Set<string>());
 	/**
 	 * The owner's queue as stored in this browser, which other tabs of the same account share. It is
 	 * the source of truth, so a tab never resends an attempt that another tab already saved.
 	 */
 	const currentQueue = useCallback((id: string) => {
-		const stored = readQueue(id);
+		const stored = readQueue(id).filter((attempt) => !acknowledged.current.has(attempt.id));
 		if (persisted.current) {
 			return stored;
 		}
 		// After a failed write, this tab's copy also holds attempts that never reached storage.
 		const known = new Set(stored.map((attempt) => attempt.id));
-		return [...stored, ...queue.current.filter((attempt) => !known.has(attempt.id))];
+		return [
+			...stored,
+			...queue.current.filter(
+				(attempt) => !known.has(attempt.id) && !acknowledged.current.has(attempt.id),
+			),
+		];
 	}, []);
 
 	/** Shows the stored queue, which another tab may have saved or added to since. */
@@ -273,6 +301,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 						throw new Error(String(response.status));
 					}
 					saved++;
+					acknowledged.current.add(attempt.id);
 					updateQueue(id, (queued) => queued.filter((item) => item.id !== attempt.id));
 				}
 				if (saved) {
@@ -359,16 +388,6 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		}
 	}
 
-	/** Changes guest history as stored, which other guest tabs share. */
-	const updateLocal = (change: (previous: Attempt[]) => Attempt[]) => {
-		setLocal((previous) => {
-			const next = change(read(localKey, localAttempts, previous));
-			write(localKey, next);
-			return next;
-		});
-		setRevision((value) => value + 1);
-	};
-
 	const signedIn = Boolean(history?.user);
 	const attempts = signedIn
 		? (history?.attempts ?? [])
@@ -446,14 +465,14 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 			if (signedIn) {
 				void mutate(`/api/practice?id=${encodeURIComponent(id)}`, "Couldn’t delete that attempt.");
 			} else {
-				updateLocal((previous) => previous.filter((attempt) => attempt.id !== id));
+				changeLocal((previous) => previous.filter((attempt) => attempt.id !== id));
 			}
 		},
 		removeAll: () => {
 			if (signedIn) {
 				void mutate("/api/practice?all=1", "Couldn’t delete your history.");
 			} else {
-				updateLocal(() => []);
+				changeLocal(() => []);
 			}
 		},
 		exportHistory: (format: "json" | "csv") => {
@@ -473,8 +492,13 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		/** Copies this browser's guest attempts into the signed-in account. */
 		uploadLocal: () => {
 			// Read guest history fresh, since another tab may have added to it.
+			if (!userId) {
+				return;
+			}
 			const guest = read(localKey, localAttempts, local);
-			if (!userId || !guest.length) {
+			if (!guest.length) {
+				// Another tab already added them.
+				setLocal([]);
 				return;
 			}
 			const queued = currentQueue(userId);
@@ -501,7 +525,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				return;
 			}
 			const imported = new Set(guest.map((attempt) => attempt.id));
-			updateLocal((previous) => previous.filter((attempt) => !imported.has(attempt.id)));
+			changeLocal((previous) => previous.filter((attempt) => !imported.has(attempt.id)));
 			void flush(userId);
 		},
 		progress: async (settings: Settings, range: Range): Promise<KeyProgress[] | null> => {

@@ -62,7 +62,7 @@ function decodeCursor(value: string): Cursor | undefined {
 	return undefined;
 }
 
-const midiNote = z.coerce.number().int().min(0).max(127);
+const midiNote = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(0).max(127));
 const rangeQuery = z
 	.object({ low: midiNote.optional(), high: midiNote.optional() })
 	.refine(

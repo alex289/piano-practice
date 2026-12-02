@@ -229,6 +229,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 					setError("");
 				}
 			} catch {
+				stopped = true;
 				if (owner.current === id) {
 					setError("Couldn’t save your latest attempts. They’ll be retried.");
 				}
@@ -238,7 +239,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				if (current !== null && current !== id) {
 					// A save for the previous account held the lock while the account changed.
 					void flush(current);
-				} else if (saved && !stopped) {
+				} else if (current === id && saved && !stopped) {
 					void refresh();
 				}
 			}

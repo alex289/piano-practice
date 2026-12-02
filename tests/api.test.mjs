@@ -350,6 +350,7 @@ test("progress summarizes each key for the exercise family", async () => {
 	// A keyboard range is optional, but both ends must be valid when given.
 	assert.equal((await progress(`settings=${settings}&low=36&high=84`)).status, 200);
 	assert.equal((await progress(`settings=${settings}&low=36`)).status, 400);
+	assert.equal((await progress(`settings=${settings}&low=&high=84`)).status, 400);
 	assert.equal((await progress(`settings=${settings}&low=84&high=36`)).status, 400);
 	assert.equal((await progress("")).status, 400);
 	assert.equal((await progress("settings=%7B")).status, 400);

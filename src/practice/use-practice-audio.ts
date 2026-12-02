@@ -173,7 +173,7 @@ export function useLickPreview() {
 			const output = createBus(context);
 			close = output.close;
 			const { settings } = options;
-			const exercise = exerciseFor({ ...settings, timed: true }, options.range);
+			const exercise = exerciseFor({ ...settings, timed: true }, options.range, options.swing);
 			if (exercise.kind !== "notes" || !exercise.times) {
 				stop();
 				return;

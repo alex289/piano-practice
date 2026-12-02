@@ -70,6 +70,7 @@ function Field<T>({
 
 export function Setup({
 	settings,
+	maxOctaves,
 	change,
 	addToQueue,
 	addAllKeys,
@@ -77,6 +78,8 @@ export function Setup({
 	allKeysLocked,
 }: {
 	settings: Settings;
+	/** The most octaves of this scale or arpeggio that fit the keyboard. */
+	maxOctaves: Settings["octaves"];
 	change: (value: Partial<Settings>) => void;
 	addToQueue: () => void;
 	addAllKeys: () => void;
@@ -92,8 +95,10 @@ export function Setup({
 	const octaves = (
 		<Field<Settings["octaves"]>
 			label="Octaves"
-			value={settings.octaves}
-			options={([1, 2, 3, 4] as const).map((value) => ({ value, label: String(value) }))}
+			value={Math.min(settings.octaves, maxOctaves) as Settings["octaves"]}
+			options={([1, 2, 3, 4] as const)
+				.filter((value) => value <= maxOctaves)
+				.map((value) => ({ value, label: String(value) }))}
 			onChange={(octaves) => change({ octaves })}
 		/>
 	);
@@ -172,12 +177,12 @@ export function Setup({
 							/>
 							<Field<Settings["inversion"]>
 								label={arpeggio ? "Start on" : "Inversion"}
-								value={settings.inversion}
+								value={arpeggio && settings.inversion === "all" ? 0 : settings.inversion}
 								options={[
-									{ value: "all", label: arpeggio ? "Root position" : "All" },
+									...(arpeggio ? [] : [{ value: "all" as const, label: "All" }]),
 									...inversions
-										.slice(arpeggio ? 1 : 0, chords[settings.chord].length)
-										.map((label, index) => ({ value: index + (arpeggio ? 1 : 0), label })),
+										.slice(0, chords[settings.chord].length)
+										.map((label, index) => ({ value: index, label })),
 								]}
 								onChange={(inversion) => change({ inversion })}
 							/>

@@ -110,7 +110,10 @@ export function useMidi(receive: (event: MidiEvent) => void, release: () => void
 			ports[0] ??
 			null;
 		attach(next);
-		setStatus(next ? "ready" : had ? "disconnected" : "ready");
+		// Unplugging can fire several state changes. Keep "disconnected" until an input returns.
+		setStatus((previous) =>
+			next ? "ready" : had || previous === "disconnected" ? "disconnected" : "ready",
+		);
 	}
 
 	async function connect() {

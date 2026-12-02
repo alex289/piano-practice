@@ -4,24 +4,24 @@
 
 On a Yamaha P-115, connect the **USB TO HOST** port to the computer running Chrome or Edge. Once the browser has allowed MIDI, the app connects on load and remembers the input you picked. The MIDI button in the header shows the connection, the last note received, and the range played. You can also play with the on-screen keys or the computer keyboard (**A**–**K**, **Z**/**X** to shift the octave). Hover over a control to see its shortcut, or press **?** for the full list.
 
-- **Scales** — Major, the modes, harmonic and melodic minor, the blues, pentatonic, whole-tone, and altered scales, over one to four octaves from the start note you choose. Notes are spelled for the key, so F♯ major shows E♯ rather than F. Use **Preview** to hear the scale and see its keys before you start, and turn on fingering in Preferences to see standard major-scale fingers for either hand.
+- **Scales** — Major, the modes, harmonic and melodic minor, the blues, pentatonic, whole-tone, and altered scales, over one to four octaves from the start note you choose. Notes are spelled for the key, so F♯ major shows E♯ rather than F. Use **Preview** to see the whole scale on the keyboard before you start, and turn on fingering in Preferences to see standard major-scale fingers for either hand.
 - **Chords** — **Across keyboard** moves through the selected inversions in every register that fits your keyboard. **Chromatic** plays them in all 12 roots. Both check the octave of the bass note. **One register** accepts the right inversion in any octave. **Arpeggio** asks for the chord tones one at a time. **ii–V–I** and **Minor ii–V–i** practice the progression with smooth voice leading. Play each chord together, or select the notes on-screen and click **Check chord**.
 - **Licks** — Choose a phrase, change its root to transpose it, and use **Listen** to hear its phrasing at the current tempo, with an optional count-in, backing, and loop. Practice the whole lick or one bar at a time.
-- **In time** — Scales and licks normally wait for each note. Turn on **In time** to play against a one-bar count-in at the current tempo instead. Each note is graded against its beat, and the results show whether you tended to rush or drag.
+- **In time** — Scales and licks normally wait for each note. Turn on **In time** to play against a one-bar count-in at the current tempo instead. Each note is graded against its beat, and the results show whether you tended to rush or drag. With a swing feel, which licks and the blues scale use by default, offbeat eighths are expected late in the beat, the way the backing plays them.
 - **Backing** — Pick a bass groove or bass and chords, a straight or swing feel, and the volume. It plays while you practice at the displayed BPM. The metronome can be switched on independently.
 - **Queue** — Use **Add to queue** in Exercise setup, or **Add in all 12 keys** to queue the exercise in every key, in the key order set in Preferences. Then open history and choose **Start queue**. Advance from the results with **Next exercise**, skip ahead during an exercise, or turn on auto-advance, optionally only after 90% accuracy. The queue stays in this browser.
 - **History** — Signed-in attempts are saved to your account. Without sign-in, attempts are kept in this browser unless you turn that off in Preferences, and can be added to your account after you sign in. The history panel shows your best accuracy and tempo in each key for the current exercise. You can export it as JSON or CSV and delete single attempts or everything.
 
 ### Preferences
 
-Open **Preferences** from the menu or with **,**. Settings are saved in this browser. They include your keyboard size (88, 76, 61, or 49 keys), playing a note to start, sounding a silent MIDI controller through the app, the key order for **Next key**, repeating automatically after results, a tempo ladder that raises the BPM after a run at 90% or better, keeping the screen awake, sound levels, and turning off single-key shortcuts or the computer-key piano.
+Open **Preferences** from the menu or with **,**. Settings are saved in this browser. They include your keyboard size (88, 76, 61, or 49 keys), playing a note to start, sounding a silent MIDI controller through the app, the key order for **Next key**, repeating automatically after results, a tempo ladder that raises the BPM after a timed run at 90% or better, keeping the screen awake, sound levels, and turning off single-key shortcuts or the computer-key piano.
 
 ### How playing is graded
 
 - Each note counts as correct or as a mistake. Accuracy is correct notes divided by everything you played.
 - In a chord, the notes you play within the chord roll tolerance (120 ms by default) count as one chord. It is graded as soon as you hold the right notes. Letting go of a note before playing the rest is reported as an arpeggio.
 - In time, a note counts when it lands within a seventh of a beat of its target, up to 160 ms.
-- If on-time playing reads as late, open Preferences and choose **Calibrate**: play along to eight clicks, and the average offset becomes your timing adjustment. Bluetooth audio and some audio interfaces add delay that this corrects.
+- If on-time playing reads as late, open Preferences and choose **Calibrate**: play along to eight clicks at 80 BPM, and your typical offset becomes the timing adjustment. Bluetooth audio and some audio interfaces add delay that this corrects.
 
 ## Self-hosting
 

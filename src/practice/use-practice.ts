@@ -16,7 +16,8 @@ import {
 	type Outcome,
 	type Run,
 } from "./engine";
-import { exerciseFor, isTimed, type Range, type Settings } from "./exercises";
+import { swingFor, type Feel } from "./backing";
+import { exerciseFor, fitSettings, isTimed, type Range, type Settings } from "./exercises";
 import { randomId } from "./history";
 
 export type RunView = Run & { insights: string[] };
@@ -29,11 +30,13 @@ export function usePractice({
 	settings,
 	range,
 	config,
+	feel,
 	onFinish,
 }: {
 	settings: Settings;
 	range: Range;
 	config: Config;
+	feel: Feel;
 	onFinish: (finished: Finished) => void;
 }) {
 	const [view, setView] = useState<RunView | null>(null);
@@ -106,8 +109,8 @@ export function usePractice({
 			elapsedMs: Math.max(0, Math.round(at - run.startAt)),
 			calibrate: calibration.current,
 		});
+		// `calibrating` stays set on the results screen, until the next start or stop.
 		calibration.current = false;
-		setCalibrating(false);
 	}, []);
 
 	const apply = useCallback(
@@ -143,8 +146,9 @@ export function usePractice({
 		[finish, mark],
 	);
 
-	async function start(next = settings, options: { calibrate?: boolean } = {}) {
+	async function start(requested = settings, options: { calibrate?: boolean } = {}) {
 		stop();
+		const next = fitSettings(requested, range);
 		const id = generation.current;
 		calibration.current = Boolean(options.calibrate);
 		setCalibrating(calibration.current);
@@ -164,7 +168,13 @@ export function usePractice({
 			}
 			startAt = performance.now() + countInLead + (4 * 60_000) / next.bpm;
 		}
-		const run = createRun(randomId(), next, exerciseFor(next, range), startAt);
+		const run = createRun(
+			randomId(),
+			next,
+			exerciseFor(next, range, swingFor(next, feel)),
+			startAt,
+			calibration.current,
+		);
 		active.current = run;
 		setFeedback({
 			kind: "neutral",

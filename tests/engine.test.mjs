@@ -152,3 +152,57 @@ test("uneven velocity from a MIDI keyboard becomes a touch tip", () => {
 	quiet.exercise.notes.forEach((note, index) => press(quiet, note, index * 100, 0, config));
 	assert.deepEqual(insights(quiet), []);
 });
+
+test("a timed lick bar counts a skipped last note as missed, even past the bar line", () => {
+	const run = runFor({
+		mode: "lick",
+		lick: "major-two-five-one",
+		timed: true,
+		section: 1,
+		bpm: 60,
+	});
+	const { notes, times } = run.exercise;
+	for (const [index, note] of notes.slice(0, -1).entries()) {
+		press(run, note, times[index] * 1000, 80, config);
+	}
+	assert.equal(advanceClock(run, 4000, config).finished, undefined);
+	assert.equal(advanceClock(run, 6000, config).finished, 6000);
+	assert.equal(run.missed, 1);
+	assert.equal(run.correct, notes.length - 1);
+	assert.equal(run.mistakes, 1);
+});
+
+test("an off-time note on the right pitch is marked wrong", () => {
+	const run = runFor({ direction: "Up", timed: true, subdivision: 1, bpm: 60 });
+	assert.equal(press(run, run.exercise.notes[0], 500, 80, config).mark.kind, "wrong");
+});
+
+test("a released note can start the next chord right away", () => {
+	const run = runFor({ mode: "chord", chordDrill: "ii–V–I" });
+	const [two, five] = run.exercise.steps;
+	for (const [index, note] of two.notes.entries()) {
+		press(run, note, index, 80, config);
+	}
+	assert.equal(run.step, 1);
+	for (const note of two.notes) {
+		release(run, note, 20);
+	}
+	let outcome;
+	for (const [index, note] of five.notes.entries()) {
+		outcome = press(run, note, 40 + index, 80, config);
+	}
+	assert.equal(outcome.mark.kind, "correct");
+	assert.equal(run.step, 2);
+});
+
+test("calibration measures a delay larger than the normal hit window", () => {
+	const settings = { ...defaults, mode: "rhythm", pattern: "Quarter notes", bars: 2, bpm: 80 };
+	const run = createRun("run", settings, exerciseFor(settings), 0, true);
+	for (let beat = 0; beat < 8; beat++) {
+		press(run, 60, beat * 750 + 200, 80, config);
+		advanceClock(run, beat * 750 + 260, config);
+	}
+	assert.equal(run.offsets.length, 8);
+	assert.equal(medianOffset(run), 200);
+	assert.equal(run.missed, 0);
+});

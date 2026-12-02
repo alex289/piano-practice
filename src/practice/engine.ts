@@ -53,6 +53,8 @@ export type Run = {
 	pendingStart: number | null;
 	/** The chord just accepted, so its slightly late doublings don't start the next chord. */
 	recent: { at: number; classes: number[] } | null;
+	/** A calibration run accepts hits far from the beat, since measuring that offset is its job. */
+	calibrate: boolean;
 	lastHit: number | null;
 	done: boolean;
 	/** When the run finished. */
@@ -77,6 +79,7 @@ export function createRun(
 	settings: Settings,
 	exercise: Exercise,
 	startAt: number,
+	calibrate = false,
 ): Run {
 	return {
 		id,
@@ -97,6 +100,7 @@ export function createRun(
 		pending: [],
 		pendingStart: null,
 		recent: null,
+		calibrate,
 		lastHit: null,
 		done: false,
 		endAt: null,
@@ -144,12 +148,17 @@ function timingText(offset: number, window: number) {
 		: `${offset < 0 ? "Early" : "Late"} by ${Math.abs(offset)} ms.`;
 }
 
+/** How far from the beat a calibration tap still counts, so a large output delay is measured. */
+const calibrationWindow = 300;
+const rhythmWindow = (run: Run, beatMs: number) =>
+	run.calibrate ? Math.min(calibrationWindow, beatMs * 0.45) : hitWindow(beatMs);
+
 function pressRhythm(run: Run, note: number, at: number, config: Config): Outcome {
 	if (run.exercise.kind !== "rhythm") {
 		return none;
 	}
 	const beatMs = beatLength(run);
-	const window = hitWindow(beatMs);
+	const window = rhythmWindow(run, beatMs);
 	const elapsed = at - config.latencyMs - run.startAt;
 	if (elapsed < -window || elapsed >= run.settings.bars * 4 * beatMs) {
 		return none;
@@ -160,7 +169,7 @@ function pressRhythm(run: Run, note: number, at: number, config: Config): Outcom
 	}
 	run.lastHit = at;
 	const { beats } = run.exercise;
-	const index = closestBeat(beats, elapsed, beatMs, run.graded);
+	const index = closestBeat(beats, elapsed, beatMs, run.graded, window);
 	if (index < 0) {
 		failure(run, { kind: "timing", text: "Extra hit. Follow the marked beats." });
 		return { changed: true, mark: { notes: [note], kind: "wrong" } };
@@ -217,10 +226,11 @@ function pressNotes(run: Run, note: number, at: number, config: Config): Outcome
 			failure(run, { kind: "timing", text: `${name(run, note)} · ${timingText(offset, window)}` });
 		}
 	}
+	const mark: Mark = { notes: [note], kind: run.graded[index] ? "correct" : "wrong" };
 	if (run.step === notes.length) {
-		return { ...finish(run, at), mark: { notes: [note], kind: "correct" } };
+		return { ...finish(run, at), mark };
 	}
-	return { changed: true, mark: { notes: [note], kind: "correct" } };
+	return { changed: true, mark };
 }
 
 /** Grades a set of notes as the current chord. Also used by on-screen "Check chord". */
@@ -306,6 +316,10 @@ export function press(run: Run, note: number, at: number, velocity: number, conf
 
 /** Records a key release, which tells a block chord apart from a quick arpeggio. */
 export function release(run: Run, note: number, at: number) {
+	// A released note can start the next chord, even one that shares its pitch class.
+	if (run.recent) {
+		run.recent.classes = run.recent.classes.filter((pitch) => pitch !== pitchClass(note));
+	}
 	for (const pending of run.pending) {
 		if (pending.note === note && pending.off === undefined) {
 			pending.off = at;
@@ -356,8 +370,9 @@ export function advanceClock(run: Run, now: number, config: Config): Outcome {
 	const elapsed = now - config.latencyMs - run.startAt;
 	let changed = false;
 	if (run.exercise.kind === "rhythm") {
+		const late = rhythmWindow(run, beatMs);
 		for (const [index, beat] of run.exercise.beats.entries()) {
-			if (!(index in run.graded) && elapsed > beat * beatMs + window) {
+			if (!(index in run.graded) && elapsed > beat * beatMs + late) {
 				run.graded[index] = false;
 				run.missed++;
 				failure(run, { kind: "timing", text: "Missed a beat. Keep going." });
@@ -372,7 +387,8 @@ export function advanceClock(run: Run, now: number, config: Config): Outcome {
 	if (run.exercise.kind !== "notes" || !run.exercise.times) {
 		return none;
 	}
-	const { notes, times, length = 0 } = run.exercise;
+	const { notes, times } = run.exercise;
+	// Each note is graded or missed before the run ends, even if its window runs past the bar.
 	while (run.step < notes.length) {
 		const next = times[run.step + 1] ?? times[run.step] + 1;
 		const late = Math.max(window, 0.6 * (next - times[run.step]) * beatMs);
@@ -388,7 +404,7 @@ export function advanceClock(run: Run, now: number, config: Config): Outcome {
 		run.step++;
 		changed = true;
 	}
-	if (run.step === notes.length || elapsed >= length * beatMs) {
+	if (run.step === notes.length) {
 		return finish(run, now);
 	}
 	return { changed };

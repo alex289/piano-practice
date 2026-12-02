@@ -10,7 +10,8 @@ const localKey = "piano-practice-local-history";
 const unsavedKey = (userId: string) => `piano-practice-unsaved:${userId}`;
 const localLimit = 500;
 const localAttempts = z.array(attemptInput.extend({ createdAt: z.string() })).max(localLimit);
-const unsavedAttempts = z.array(attemptInput).max(200);
+// Room for a full guest import plus attempts recorded while offline.
+const unsavedAttempts = z.array(attemptInput).max(localLimit * 2);
 
 function read<T>(key: string, schema: z.ZodType<T>, fallback: T): T {
 	try {
@@ -48,6 +49,14 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 	const [loadingMore, setLoadingMore] = useState(false);
 	const [unsaved, setUnsaved] = useState<AttemptInput[]>([]);
 	const [local, setLocal] = useState<Attempt[]>([]);
+	/** Changes whenever stored attempts may have changed, even if the visible count stays the same. */
+	const [revision, setRevision] = useState(0);
+	/** Bumped to retry the first load, which also settles attempts finished before it. */
+	const [loadAttempt, setLoadAttempt] = useState(0);
+	/** The latest list request, so a slower earlier response can't replace a newer one. */
+	const request = useRef(0);
+	/** The unsaved queue, also read by a flush in progress so later attempts join it. */
+	const queue = useRef<AttemptInput[]>([]);
 	/** Attempts finished before the first history response said who is signed in. */
 	const unresolved = useRef<AttemptInput[]>([]);
 	const userId = history?.user?.id ?? null;
@@ -75,8 +84,19 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 
 	const refresh = useCallback(
 		async (mode: HistoryFilter = filter) => {
+			const id = ++request.current;
 			try {
-				setHistory(await fetchPage(mode));
+				const loaded = await fetchPage(mode);
+				if (id !== request.current) {
+					return true;
+				}
+				setHistory(loaded);
+				setRevision((value) => value + 1);
+				setError("");
+				if (!loaded.user) {
+					queue.current = [];
+					setUnsaved([]);
+				}
 				return true;
 			} catch {
 				setError("Couldn’t load your practice history.");
@@ -102,10 +122,9 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 			write(localKey, next);
 			return next;
 		});
+		setRevision((value) => value + 1);
 	}, []);
 
-	/** The unsaved queue, also read by a flush in progress so later attempts join it. */
-	const queue = useRef<AttemptInput[]>([]);
 	const storeUnsaved = useCallback((id: string, next: AttemptInput[]) => {
 		queue.current = next;
 		setUnsaved(next);
@@ -125,11 +144,17 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 					const attempt = queue.current[0];
 					const response = await fetch("/api/practice", {
 						method: "POST",
-						headers: { "Content-Type": "application/json" },
+						headers: { "Content-Type": "application/json", "X-Practice-User": id },
 						body: JSON.stringify(attempt),
 					});
 					if (response.status === 401) {
 						setError("Your session ended. Sign in again to save your latest attempts.");
+						return;
+					}
+					if (response.status === 409) {
+						setError(
+							"A different account is signed in now. Reload the page. These attempts stay saved for the account that played them.",
+						);
 						return;
 					}
 					// The server rejects an invalid attempt every time, so it is dropped, not retried.
@@ -171,16 +196,21 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 	});
 
 	useEffect(() => {
+		const id = ++request.current;
 		void (async () => {
 			try {
 				const loaded = await fetchPage("all");
-				setHistory(loaded);
+				if (id === request.current) {
+					setHistory(loaded);
+					setRevision((value) => value + 1);
+					setError("");
+				}
 				resolve(loaded);
 			} catch {
 				setError("Couldn’t load your practice history.");
 			}
 		})();
-	}, [fetchPage]);
+	}, [fetchPage, loadAttempt]);
 
 	useEffect(() => {
 		if (!userId) {
@@ -214,12 +244,14 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		}
 	}
 
-	const updateLocal = (change: (previous: Attempt[]) => Attempt[]) =>
+	const updateLocal = (change: (previous: Attempt[]) => Attempt[]) => {
 		setLocal((previous) => {
 			const next = change(previous);
 			write(localKey, next);
 			return next;
 		});
+		setRevision((value) => value + 1);
+	};
 
 	const signedIn = Boolean(history?.user);
 	const attempts = signedIn
@@ -235,12 +267,17 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		filter,
 		error,
 		loadingMore,
+		revision,
 		hasMore: signedIn && Boolean(history?.nextCursor),
 		refresh: () => refresh(),
 		report: setError,
 		record,
 		retry: () => {
 			setError("");
+			if (!history) {
+				setLoadAttempt((value) => value + 1);
+				return;
+			}
 			if (userId) {
 				void flush(userId);
 			}
@@ -257,9 +294,16 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				return;
 			}
 			setLoadingMore(true);
+			const id = request.current;
 			try {
 				const page = await fetchPage(filter, history.nextCursor);
-				setHistory({ ...page, attempts: [...history.attempts, ...page.attempts] });
+				// A refresh or filter change since this request started makes the page stale.
+				if (id !== request.current) {
+					return;
+				}
+				setHistory((previous) =>
+					previous ? { ...page, attempts: [...previous.attempts, ...page.attempts] } : page,
+				);
 			} catch {
 				setError("Couldn’t load older attempts.");
 			} finally {
@@ -305,15 +349,18 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 			if (!userId || !local.length) {
 				return;
 			}
+			const queued = new Set(queue.current.map((attempt) => attempt.id));
 			storeUnsaved(userId, [
 				...queue.current,
-				...local.map(({ id, settings, correct, mistakes, elapsedMs }) => ({
-					id,
-					settings,
-					correct,
-					mistakes,
-					elapsedMs,
-				})),
+				...local
+					.filter((attempt) => !queued.has(attempt.id))
+					.map(({ id, settings, correct, mistakes, elapsedMs }) => ({
+						id,
+						settings,
+						correct,
+						mistakes,
+						elapsedMs,
+					})),
 			]);
 			updateLocal(() => []);
 			void flush(userId);

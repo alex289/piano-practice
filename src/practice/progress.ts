@@ -43,7 +43,12 @@ function relevant(settings: Settings): (keyof Settings)[] {
 
 function keyOf(settings: Settings) {
 	const keys = [...relevant(settings)].sort();
-	return JSON.stringify(Object.fromEntries(keys.map((key) => [key, settings[key]])));
+	// An arpeggio "all" starts on the root, the same exercise as starting on inversion 0.
+	const normalized =
+		settings.mode === "chord" && settings.chordDrill === "Arpeggio" && settings.inversion === "all"
+			? { ...settings, inversion: 0 as const }
+			: settings;
+	return JSON.stringify(Object.fromEntries(keys.map((key) => [key, normalized[key]])));
 }
 
 /**

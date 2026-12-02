@@ -4,6 +4,7 @@ import {
 	chordSteps,
 	defaults,
 	exerciseFor,
+	fitSettings,
 	fingeringFor,
 	keyboardRanges,
 	namesFor,
@@ -125,6 +126,13 @@ test("drills fit smaller keyboards and the start octave", () => {
 	assert.ok(
 		sequence(settings, keyboardRanges["49 keys"]).every((note) => note >= 36 && note <= 84),
 	);
+	// Four octaves of G don't fit C2–C6, so the drill drops to three.
+	const wide = { ...defaults, root: 7, octaves: 4 };
+	assert.equal(fitSettings(wide, keyboardRanges["49 keys"]).octaves, 3);
+	assert.equal(fitSettings({ ...wide, root: 0 }, keyboardRanges["49 keys"]).octaves, 4);
+	assert.ok(
+		exerciseFor(wide, keyboardRanges["49 keys"]).notes.every((note) => note >= 36 && note <= 84),
+	);
 	const across = chordSteps({ ...defaults, mode: "chord" }, keyboardRanges["61 keys"]);
 	assert.ok(across.every((step) => step.notes[0] >= 36 && step.notes.at(-1) <= 96));
 });
@@ -143,6 +151,11 @@ test("timed drills place notes on subdivisions and lick bars", () => {
 	assert.equal(bar.length, 4);
 	assert.equal(bar.times[0], 0);
 	assert.equal(exerciseFor({ ...defaults, mode: "lick", timed: false }).times, undefined);
+	// A swing feel moves offbeat eighths to the last triplet, matching the backing.
+	const swung = exerciseFor({ ...defaults, timed: true, subdivision: 2 }, undefined, true);
+	assert.deepEqual(swung.times.slice(0, 3), [0, 2 / 3, 1]);
+	const triplets = exerciseFor({ ...defaults, timed: true, subdivision: 3 }, undefined, true);
+	assert.deepEqual(triplets.times.slice(0, 2), [0, 1 / 3]);
 });
 
 test("settings saved by older releases still load", () => {

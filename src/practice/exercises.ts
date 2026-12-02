@@ -524,7 +524,38 @@ export const isTimed = (settings: Settings) =>
 			settings.mode === "lick" ||
 			(settings.mode === "chord" && settings.chordDrill === "Arpeggio")));
 
-export function exerciseFor(settings: Settings, range: Range = fullRange): Exercise {
+/** Swung eighths: an offbeat on the "and" moves to the last triplet of its beat. */
+const swingBeat = (beat: number) =>
+	beat - Math.floor(beat) === 0.5 ? Math.floor(beat) + 2 / 3 : beat;
+
+/**
+ * Lowers the octave count until a scale or arpeggio fits the keyboard, since a 49-key
+ * keyboard can't play four octaves from every root.
+ */
+export function fitSettings(settings: Settings, range: Range = fullRange): Settings {
+	const spans =
+		settings.mode === "scale" || (settings.mode === "chord" && settings.chordDrill === "Arpeggio");
+	let octaves = settings.octaves;
+	while (spans && octaves > 1) {
+		const notes = sequence({ ...settings, octaves }, range);
+		if (Math.min(...notes) >= range.low && Math.max(...notes) <= range.high) {
+			break;
+		}
+		octaves = (octaves - 1) as Settings["octaves"];
+	}
+	return octaves === settings.octaves ? settings : { ...settings, octaves };
+}
+
+/**
+ * The notes or chords to play. Timed eighths are swung when `swing` is on, so grading matches
+ * the backing and the lick preview.
+ */
+export function exerciseFor(
+	requested: Settings,
+	range: Range = fullRange,
+	swing = false,
+): Exercise {
+	const settings = fitSettings(requested, range);
 	if (settings.mode === "rhythm") {
 		return { kind: "rhythm", beats: beatsFor(settings) };
 	}
@@ -543,10 +574,12 @@ export function exerciseFor(settings: Settings, range: Range = fullRange): Exerc
 	if (!isTimed(settings)) {
 		return { kind: "notes", notes };
 	}
-	const times =
+	const straight =
 		settings.mode === "lick"
 			? lickNotes(settings).map(([beat]) => beat)
 			: notes.map((_, index) => index / settings.subdivision);
+	const swung = swing && (settings.mode === "lick" || settings.subdivision === 2);
+	const times = swung ? straight.map(swingBeat) : straight;
 	const last = times.at(-1) ?? 0;
 	const length =
 		settings.mode === "lick"
@@ -586,9 +619,10 @@ export function closestBeat(
 	elapsed: number,
 	beatMs: number,
 	graded: Record<number, boolean>,
+	window = hitWindow(beatMs),
 ) {
 	let index = -1;
-	let distance = hitWindow(beatMs);
+	let distance = window;
 	for (let i = 0; i < beats.length; i++) {
 		const diff = Math.abs(elapsed - beats[i] * beatMs);
 		if (!(i in graded) && diff <= distance) {

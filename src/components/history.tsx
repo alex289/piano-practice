@@ -9,7 +9,14 @@ import {
 	Upload,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { accuracy, detailFor, rootName, titleFor, type Settings } from "../practice/exercises";
+import {
+	accuracy,
+	detailFor,
+	isProgression,
+	rootName,
+	titleFor,
+	type Settings,
+} from "../practice/exercises";
 import type { KeyProgress } from "../practice/progress";
 import type { useHistory, HistoryFilter } from "../practice/use-history";
 import { Button } from "./ui/button";
@@ -54,6 +61,12 @@ export function elapsed(ms: number) {
 	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/** The exercise's title without its key, such as "Major" or "ii–V–I". */
+const familyTitle = (settings: Settings) =>
+	settings.mode === "chord" && isProgression(settings.chordDrill)
+		? settings.chordDrill
+		: titleFor(settings).replace(/^\S+\s/, "");
+
 const grade = (score: number) => (score >= 90 ? "correct" : score >= 70 ? "timing" : "wrong");
 
 /** Best accuracy and clean tempo in each key for the current exercise. */
@@ -61,7 +74,7 @@ function KeyGrid({ settings, keys }: { settings: Settings; keys: KeyProgress[] }
 	return (
 		<section className="mt-4" aria-label="Progress by key">
 			<h3 className="mb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-				By key · {titleFor({ ...settings, root: settings.root }).replace(/^\S+\s/, "")}
+				By key · {familyTitle(settings)}
 			</h3>
 			<ol className="grid grid-cols-6 gap-1">
 				{keys.map((key) => (
@@ -130,7 +143,7 @@ export function HistoryPanel({
 		};
 		// Refetch when the exercise or the stored attempts change.
 		// oxlint-disable-next-line react-hooks/exhaustive-deps
-	}, [open, showList, familyChanged, attempts.length]);
+	}, [open, showList, familyChanged, history.revision]);
 
 	return (
 		<>

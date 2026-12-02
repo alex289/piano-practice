@@ -25,6 +25,7 @@ import {
 	chords,
 	exerciseFor,
 	fingeringFor,
+	fitSettings,
 	isTimed,
 	keyboardRanges,
 	namesFor,
@@ -95,7 +96,7 @@ function PianoPractice() {
 		({ run, elapsedMs, calibrate }: Finished) => {
 			if (calibrate) {
 				const offset = medianOffset(run);
-				if (offset === null) {
+				if (offset === null || run.offsets.length < 4) {
 					setNotice("Calibration needs a tap on each click. Try again from Preferences.");
 					return;
 				}
@@ -115,7 +116,7 @@ function PianoPractice() {
 			if (
 				prefs.tempoStep &&
 				queue.position === null &&
-				run.settings.mode !== "rhythm" &&
+				isTimed(run.settings) &&
 				accuracy(run.correct, run.mistakes) >= 90 &&
 				run.settings.bpm < 240
 			) {
@@ -127,11 +128,18 @@ function PianoPractice() {
 		[history, prefs.latencyMs, prefs.tempoStep, queue.position, setSettings, updatePrefs],
 	);
 
-	const practice = usePractice({ settings, range, config, onFinish });
+	const practice = usePractice({ settings, range, config, feel: prefs.feel, onFinish });
 	const active = practice.phase === "active";
 	const view = practice.view;
 	const runSettings = view?.settings ?? settings;
-	const planned = useMemo(() => exerciseFor(settings, range), [settings, range]);
+	const planned = useMemo(
+		() => exerciseFor(settings, range, swingFor(settings, prefs.feel)),
+		[settings, range, prefs.feel],
+	);
+	const maxOctaves = useMemo(
+		() => fitSettings({ ...settings, octaves: 4 }, range).octaves,
+		[settings, range],
+	);
 	const exercise = view?.exercise ?? planned;
 	const step = view?.step ?? 0;
 	const currentChord = exercise.kind === "chords" ? exercise.steps[step] : undefined;
@@ -154,7 +162,8 @@ function PianoPractice() {
 	const swing = swingFor(runSettings, prefs.feel);
 	const timedRun = active && view ? timedLength(view.exercise, view.settings) : null;
 	const transport = usePracticeAudio({
-		settings: runSettings,
+		// An untimed run follows tempo changes. A timed run keeps the tempo it is graded at.
+		settings: timedRun === null ? { ...runSettings, bpm: settings.bpm } : runSettings,
 		metronome: metro && !listening,
 		run: active && view ? { startAt: view.startAt, length: timedRun } : null,
 		chord: currentChord
@@ -184,7 +193,8 @@ function PianoPractice() {
 		lickPreview.stop();
 		setMetro(false);
 		void practice.start(
-			{ ...settings, mode: "rhythm", pattern: "Quarter notes", bars: 2 },
+			// A fixed, moderate tempo leaves room to measure a large delay.
+			{ ...settings, mode: "rhythm", pattern: "Quarter notes", bars: 2, bpm: 80 },
 			{ calibrate: true },
 		);
 	}
@@ -255,7 +265,11 @@ function PianoPractice() {
 	// Count down to the next queued exercise, or to a repeat, unless the player cancels.
 	const score = view ? accuracy(view.correct, view.mistakes) : 0;
 	const autoAction =
-		practice.phase !== "complete" || listening || !view || cancelledRun === view.id
+		practice.phase !== "complete" ||
+		practice.calibrating ||
+		listening ||
+		!view ||
+		cancelledRun === view.id
 			? null
 			: queue.position !== null
 				? prefs.autoAdvance &&
@@ -684,6 +698,7 @@ function PianoPractice() {
 					<TabsContent value={settings.mode} className="flex flex-none flex-col gap-6 max-sm:gap-4">
 						<Setup
 							settings={settings}
+							maxOctaves={maxOctaves}
 							change={update}
 							addToQueue={addToQueue}
 							addAllKeys={addAllKeys}
@@ -708,7 +723,7 @@ function PianoPractice() {
 									: rootName(settings, nextRoot(settings.root, prefs.keyCycle))
 							}
 							nextExercise={nextPosition !== null ? nextInQueue : null}
-							repeat={() => startExercise()}
+							repeat={() => (practice.calibrating ? calibrate() : startExercise())}
 							countdown={countdown}
 							scalePreview={scalePreview}
 							toggleScalePreview={toggleScalePreview}

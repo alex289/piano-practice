@@ -6,6 +6,8 @@ export function useMonitor(enabled: boolean) {
 	const voices = useRef(new Map<number, () => void>());
 	const sustained = useRef(new Set<number>());
 	const pedal = useRef(false);
+	/** Keys held down, so a note released while the audio context starts never sounds. */
+	const held = useRef(new Set<number>());
 
 	const silence = useCallback(() => {
 		for (const stop of voices.current.values()) {
@@ -13,6 +15,8 @@ export function useMonitor(enabled: boolean) {
 		}
 		voices.current.clear();
 		sustained.current.clear();
+		held.current.clear();
+		pedal.current = false;
 	}, []);
 
 	useEffect(() => {
@@ -27,8 +31,12 @@ export function useMonitor(enabled: boolean) {
 			if (!enabled) {
 				return;
 			}
+			held.current.add(note);
 			try {
 				const context = await audioContext();
+				if (!held.current.has(note)) {
+					return;
+				}
 				voices.current.get(note)?.();
 				sustained.current.delete(note);
 				voices.current.set(note, startVoice(context, note, velocity));
@@ -40,6 +48,7 @@ export function useMonitor(enabled: boolean) {
 	);
 
 	const noteOff = useCallback((note: number) => {
+		held.current.delete(note);
 		if (pedal.current) {
 			sustained.current.add(note);
 			return;

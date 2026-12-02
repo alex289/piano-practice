@@ -179,7 +179,7 @@ export function PreferencesDialog({
 						onChange={(latencyMs) => update({ latencyMs })}
 					/>
 					<p className="text-xs text-muted-foreground">
-						If on-time playing reads as late, calibrate: tap along to eight clicks and the average
+						If on-time playing reads as late, calibrate: tap along to eight clicks and your typical
 						offset is saved here.
 					</p>
 					<div className="flex gap-2">
@@ -222,7 +222,7 @@ export function PreferencesDialog({
 							{ value: 0, label: "Off" },
 							...[2, 4, 5, 10].map((step) => ({
 								value: step,
-								label: `+${step} BPM after 90% or better`,
+								label: `+${step} BPM after a timed run at 90%+`,
 							})),
 						]}
 						onChange={(tempoStep) => update({ tempoStep })}

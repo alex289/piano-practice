@@ -144,6 +144,8 @@ test("saving rejects cross-origin, signed-out, invalid, and oversized requests",
 		403,
 	);
 	assert.equal(await status({ body }), 401);
+	// A retry recorded for another account is refused, not saved to the signed-in one.
+	assert.equal(await status({ as: "alice", body, headers: { "x-practice-user": "bob" } }), 409);
 	assert.equal(await status({ as: "alice", body: { ...body, id: "not-a-uuid" } }), 400);
 	assert.equal(await status({ as: "alice", body: "{" }), 400);
 	assert.equal(await status({ as: "alice", body: { ...body, padding: "x".repeat(5000) } }), 400);

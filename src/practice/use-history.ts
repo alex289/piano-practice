@@ -111,7 +111,6 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 		return (await response.json()) as History;
 	}, []);
 
-	/** Whether guest history was stored last time. If not, this tab also holds unstored attempts. */
 	/** Guest attempts this tab recorded but couldn't store, kept until a write succeeds. */
 	const unstoredLocal = useRef(new Set<string>());
 
@@ -124,7 +123,7 @@ export function useHistory({ keepLocal }: { keepLocal: boolean }) {
 				(attempt) => unstoredLocal.current.has(attempt.id) && !known.has(attempt.id),
 			),
 			...stored,
-		];
+		].slice(0, localLimit);
 	}, []);
 
 	const changeLocal = useCallback(

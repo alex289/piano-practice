@@ -8,6 +8,9 @@ on:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}-main
 
+env:
+  IMAGE_NAME: ghcr.io/${{ github.repository }}
+
 jobs:
   prepare-release:
     name: Prepare release
@@ -15,7 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      version: ${{ steps.released.outputs.version }}
+      tags: ${{ steps.meta.outputs.tags }}
+      labels: ${{ steps.meta.outputs.labels }}
+      annotations: ${{ steps.meta.outputs.annotations }}
     permissions:
       contents: write
       pull-requests: write
@@ -56,25 +61,42 @@ jobs:
         run: |
           echo "version=$(jq -r 'first(.[]? | select(.name == "piano-practice") | .version) // ""' <<<"${PUBLISHED_PACKAGES:-[]}")" >> "$GITHUB_OUTPUT"
 
-  release:
-    name: Publish Docker Images
-    runs-on: ubuntu-latest
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}},value=${{ steps.released.outputs.version }},enable=${{ steps.released.outputs.version != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.released.outputs.version }},enable=${{ steps.released.outputs.version != '' }}
+            type=semver,pattern={{major}},value=${{ steps.released.outputs.version }},enable=${{ steps.released.outputs.version != '' && !startsWith(steps.released.outputs.version, '0.') }}
+            type=raw,value=latest,enable=${{ steps.released.outputs.version != '' }}
+            type=raw,value=main
+
+  build-image:
+    name: Build Docker image (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     needs: prepare-release
+    outputs:
+      amd64-digest: ${{ matrix.arch == 'amd64' && steps.build.outputs.digest || '' }}
+      arm64-digest: ${{ matrix.arch == 'arm64' && steps.build.outputs.digest || '' }}
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     permissions:
       contents: read
       packages: write
-      attestations: write
-      id-token: write
-      artifact-metadata: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -86,69 +108,91 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ghcr.io/${{ github.repository }}
-          flavor: latest=false
-          tags: |
-            type=semver,pattern={{version}},value=${{ needs.prepare-release.outputs.version }},enable=${{ needs.prepare-release.outputs.version != '' }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ needs.prepare-release.outputs.version }},enable=${{ needs.prepare-release.outputs.version != '' }}
-            type=semver,pattern={{major}},value=${{ needs.prepare-release.outputs.version }},enable=${{ needs.prepare-release.outputs.version != '' && !startsWith(needs.prepare-release.outputs.version, '0.') }}
-            type=raw,value=latest,enable=${{ needs.prepare-release.outputs.version != '' }}
-            type=raw,value=main
-
-      - name: Build and push Piano Practice image
+      - name: Build and push image by digest
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: Dockerfile
-          push: true
-          platforms: linux/amd64,linux/arm64
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          annotations: ${{ steps.meta.outputs.annotations }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ needs.prepare-release.outputs.labels }}
+          annotations: ${{ needs.prepare-release.outputs.annotations }}
+          cache-from: type=gha,scope=release-${{ matrix.arch }}
+          cache-to: type=gha,scope=release-${{ matrix.arch }},mode=max
           provenance: mode=max
           sbom: true
 
-      # Runs the pushed image on each platform, emulating arm64 with QEMU, with the same
-      # hardening as compose.yaml.
-      - name: Smoke test published image
+      # Use the same hardening as compose.yaml before adding any release tags.
+      - name: Smoke test image
         env:
-          IMAGE: ghcr.io/${{ github.repository }}@${{ steps.build.outputs.digest }}
+          IMAGE: ${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+          PLATFORM: linux/${{ matrix.arch }}
         run: |
-          smoke() {
-            local platform=$1 timeout=$2 name="piano-smoke-${1//\//-}"
-            docker volume create "$name"
-            docker run --detach --name "$name" --platform "$platform" --pull always \
-              --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
-              --volume "$name:/app/data" --publish 127.0.0.1:4187:3000 "$IMAGE"
-            for _ in $(seq "$timeout"); do
-              if curl --fail --silent http://127.0.0.1:4187/api/health; then
-                if curl --fail --silent --output /dev/null http://127.0.0.1:4187/; then
-                  echo " $platform healthy"
-                  docker rm --force "$name"
-                  return 0
-                fi
-                echo "::error::$IMAGE is healthy on $platform but the home page failed"
-                break
+          docker volume create piano-smoke-data
+          docker run --detach --name piano-smoke --platform "$PLATFORM" --pull always \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            --volume piano-smoke-data:/app/data --publish 127.0.0.1:4187:3000 "$IMAGE"
+          for _ in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:4187/api/health; then
+              if curl --fail --silent --output /dev/null http://127.0.0.1:4187/; then
+                echo " $PLATFORM healthy"
+                docker rm --force piano-smoke
+                exit 0
               fi
-              sleep 1
-            done
-            echo "::error::$IMAGE did not start on $platform within ${timeout}s"
-            docker logs "$name"
-            return 1
-          }
-          smoke linux/amd64 60
-          smoke linux/arm64 120
+              echo "::error::$IMAGE is healthy on $PLATFORM but the home page failed"
+              docker logs piano-smoke
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "::error::$IMAGE did not start on $PLATFORM within 60s"
+          docker logs piano-smoke
+          exit 1
+
+  release:
+    name: Publish Docker Images
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [prepare-release, build-image]
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+      artifact-metadata: write
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish multi-platform manifest
+        id: manifest
+        env:
+          AMD64_DIGEST: ${{ needs.build-image.outputs.amd64-digest }}
+          ARM64_DIGEST: ${{ needs.build-image.outputs.arm64-digest }}
+          TAGS: ${{ needs.prepare-release.outputs.tags }}
+        run: |
+          : "${AMD64_DIGEST:?Missing amd64 image digest}" "${ARM64_DIGEST:?Missing arm64 image digest}"
+          tag_args=()
+          while IFS= read -r tag; do
+            tag_args+=(--tag "$tag")
+          done <<< "$TAGS"
+          docker buildx imagetools create "${tag_args[@]}" \
+            --metadata-file "$RUNNER_TEMP/image-manifest.json" \
+            "$IMAGE_NAME@$AMD64_DIGEST" "$IMAGE_NAME@$ARM64_DIGEST"
+          digest=$(jq -er '."containerimage.descriptor".digest // empty' "$RUNNER_TEMP/image-manifest.json")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - name: Attest image
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-name: ghcr.io/${{ github.repository }}
-          subject-digest: ${{ steps.build.outputs.digest }}
+          subject-name: ${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.manifest.outputs.digest }}
           push-to-registry: true

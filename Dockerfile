@@ -7,7 +7,7 @@ RUN npm install --global "pnpm@$(node -p 'require("./package.json").packageManag
 RUN pnpm install --frozen-lockfile --ignore-scripts \
   && node -e "new (require('better-sqlite3'))(':memory:').close()"
 COPY . .
-# CI runs the checks and tests natively; skipping them here keeps emulated arm64 builds fast.
+# CI runs the checks and tests separately from the image build.
 RUN pnpm build
 
 FROM node:26-trixie-slim

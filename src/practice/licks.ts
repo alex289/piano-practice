@@ -1,6 +1,10 @@
+import type { Scale } from "./exercises.ts";
+
 type Lick = {
 	name: string;
 	description: string;
+	/** The scale used to spell the lick's notes. */
+	spelling: Scale;
 	bars: 1 | 2;
 	// Beat offset, then semitones above the selected key.
 	notes: readonly (readonly [number, number])[];
@@ -11,25 +15,27 @@ type Lick = {
 export const licks = {
 	"blues-shuffle": {
 		name: "Blues shuffle",
-		description: "Swung eighths, a blue-note turn, and a landing on the root.",
+		spelling: "Blues",
+		description: "Shuffle eighths, a blue-note turn, and a landing on the root.",
 		bars: 2,
 		notes: [
 			[0, 7],
-			[2 / 3, 10],
+			[0.5, 10],
 			[1, 12],
-			[1 + 2 / 3, 15],
+			[1.5, 15],
 			[2, 12],
 			[3, 10],
-			[3 + 2 / 3, 6],
+			[3.5, 6],
 			[4, 7],
 			[5, 3],
-			[5 + 2 / 3, 5],
+			[5.5, 5],
 			[6, 0],
 		],
 		harmony: [[0, 0, [0, 4, 7, 10]]],
 	},
 	"major-two-five-one": {
 		name: "Major ii–V–I",
+		spelling: "Major",
 		description: "Outline the ii and V chords, then resolve into the major tonic.",
 		bars: 2,
 		notes: [
@@ -55,6 +61,7 @@ export const licks = {
 	},
 	"bebop-enclosure": {
 		name: "Bebop enclosure",
+		spelling: "Major",
 		description: "Approach the major third from above and below, then resolve the line.",
 		bars: 2,
 		notes: [
@@ -78,6 +85,7 @@ export const licks = {
 	},
 	"minor-two-five-one": {
 		name: "Minor ii–V–i",
+		spelling: "Harmonic minor",
 		description: "A half-diminished arpeggio and an altered dominant lead into minor.",
 		bars: 2,
 		notes: [
@@ -103,6 +111,7 @@ export const licks = {
 	},
 	"dorian-vamp": {
 		name: "Dorian vamp",
+		spelling: "Dorian",
 		description: "A syncopated minor phrase that brings out Dorian’s natural sixth.",
 		bars: 2,
 		notes: [
@@ -126,6 +135,7 @@ export const licks = {
 	},
 	"blues-turnaround": {
 		name: "Blues turnaround",
+		spelling: "Blues",
 		description: "A short blues phrase with a chromatic approach to the tonic.",
 		bars: 2,
 		notes: [

@@ -6,21 +6,28 @@ import {
 	Eye,
 	EyeOff,
 	Headphones,
+	Lightbulb,
 	ListMusic,
 	Play,
+	Repeat,
 	RotateCcw,
+	SkipForward,
 	Square,
 	X,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	accuracy,
+	chordSymbols,
 	detailFor,
-	noteName,
+	formatSpelling,
 	inversions,
+	isProgression,
+	namesFor,
+	noteName,
 	pitchClass,
-	roots,
 	type Exercise,
+	type NameTable,
 	titleFor,
 	type Settings,
 } from "../practice/exercises";
@@ -32,60 +39,105 @@ import { Kbd } from "./ui/kbd";
 import { Shortcut } from "./ui/shortcut";
 import { Toggle } from "./ui/toggle";
 
+/** `performance.now()` refreshed every animation frame while `running`. */
+function useNow(running: boolean) {
+	const [now, setNow] = useState(0);
+	useEffect(() => {
+		if (!running) {
+			return;
+		}
+		let frame = requestAnimationFrame(function tick() {
+			setNow(performance.now());
+			frame = requestAnimationFrame(tick);
+		});
+		return () => cancelAnimationFrame(frame);
+	}, [running]);
+	return now;
+}
+
+export type Countdown = { label: string; seconds: number; cancel: () => void } | null;
+
 export function PracticeStage({
 	settings,
 	practice,
 	exercise,
+	names,
+	fingering,
 	hints,
 	beat,
 	nextRoot,
+	nextRootLabel,
 	nextExercise,
 	repeat,
-	autoAdvance,
+	countdown,
 	scalePreview,
 	toggleScalePreview,
 	lickPreview,
 	listen,
+	loopPreview,
+	toggleLoopPreview,
 	start,
+	restart,
 	stop,
 	queue,
 }: {
 	settings: Settings;
 	practice: ReturnType<typeof usePractice>;
 	exercise: Exercise;
+	names: NameTable;
+	fingering: (number | undefined)[] | null;
 	hints: boolean;
 	beat: number;
 	nextRoot: () => void;
+	nextRootLabel: string;
 	nextExercise: (() => void) | null;
 	repeat: () => void;
-	autoAdvance: boolean;
+	countdown: Countdown;
 	scalePreview: boolean;
 	toggleScalePreview: () => void;
 	lickPreview: { status: "idle" | "loading" | "playing" | "unavailable"; noteIndex: number };
 	listen: () => void;
+	loopPreview: boolean;
+	toggleLoopPreview: () => void;
 	start: () => void;
+	/** Restarts the active run, or recalibrates during calibration. */
+	restart: () => void;
 	stop: () => void;
-	queue: { position: number; total: number; end: () => void } | null;
+	queue: {
+		position: number;
+		total: number;
+		end: () => void;
+		skip: (() => void) | null;
+		finished: boolean;
+	} | null;
 }) {
-	const { view, phase, clock, feedback, checkSelected, selected } = practice;
+	const { view, phase, feedback, checkSelected, selected } = practice;
+	const active = phase === "active";
+	const now = useNow(active);
+	const clock = active ? now : 0;
 	const rhythm = exercise.kind === "rhythm";
 	const chord = exercise.kind === "chords";
 	const notes = exercise.kind === "notes" ? exercise.notes : [];
+	const timedNotes = exercise.kind === "notes" && exercise.times !== undefined;
 	const beats = exercise.kind === "rhythm" ? exercise.beats : [];
 	const chordSteps = exercise.kind === "chords" ? exercise.steps : [];
-	const elapsedMs = view ? Math.max(0, clock - view.startAt) : 0;
+	const elapsedMs = !view
+		? 0
+		: active
+			? Math.max(0, clock - view.startAt)
+			: Math.max(0, (view.endAt ?? view.startAt) - view.startAt);
 	const beatPosition = elapsedMs / (60_000 / settings.bpm);
-	const countingIn = rhythm && phase === "active" && view && clock < view.startAt;
+	const countingIn = (rhythm || timedNotes) && active && view !== null && clock < view.startAt;
 	const total = rhythm ? beats.length : chord ? chordSteps.length : notes.length;
 	const completed = view?.step ?? 0;
 	const current = chordSteps[completed];
+	const chordNames = current ? namesFor(settings, current) : names;
 	const canPreview = phase !== "active" && !practice.pending;
 	const listening = lickPreview.status === "playing" || lickPreview.status === "loading";
 	const previewStep = canPreview && listening ? lickPreview.noteIndex : -1;
 	const focusStep = listening ? previewStep : completed;
 	const showNotes = hints || scalePreview || listening;
 	const score = accuracy(view?.correct ?? 0, view?.mistakes ?? 0);
-	const active = phase === "active";
 	const progress = view ? (rhythm ? Object.keys(view.graded).length : view.step) : 0;
 	const row = useRef<HTMLDivElement>(null);
 	const activeStep = useRef<HTMLSpanElement>(null);
@@ -100,45 +152,80 @@ export function PracticeStage({
 		row.current.scrollTo({ left, behavior: "auto" });
 	}, [focusStep, phase, listening]);
 
+	// Announce starts, mistakes, and results, not every correct note.
+	const announcement =
+		phase === "complete"
+			? `Exercise complete. ${score}% accuracy. ${view?.insights.join(" ") ?? ""}`
+			: practice.calibrating
+				? "Calibration. Tap any key on each click."
+				: feedback.kind === "correct"
+					? ""
+					: feedback.text;
+
 	const chordGuidance =
 		current &&
 		(hints
-			? current.notes.map(noteName).join("  ")
-			: settings.chordDrill !== "One register"
-				? `${noteName(current.notes[0])} in the bass`
+			? current.notes.map((note) => noteName(note, chordNames)).join("  ")
+			: view?.exercise.kind === "chords" && view.exercise.bass === "exact"
+				? `${noteName(current.notes[0], chordNames)} in the bass`
 				: "");
 	const Icon =
 		feedback.kind === "correct" ? Check : feedback.kind === "neutral" ? Flag : CircleAlert;
 	let target =
-		showNotes && notes[focusStep] !== undefined ? noteName(notes[focusStep]) : "Play next note";
+		showNotes && notes[focusStep] !== undefined
+			? noteName(notes[focusStep], names)
+			: "Play next note";
 	if (current) {
-		target = `${roots[pitchClass(current.root)]} ${settings.chord}`;
+		target = `${formatSpelling(chordNames[pitchClass(current.root)])} ${current.quality}`;
 	}
 	if (scalePreview) {
 		target = titleFor(settings);
 	}
-
-	if (rhythm) {
-		target = countingIn
-			? beat >= 0
-				? String(beat + 1)
-				: "Listen"
-			: phase === "active"
+	if (countingIn) {
+		target = beat >= 0 ? String(beat + 1) : "Listen";
+	} else if (rhythm) {
+		target =
+			phase === "active"
 				? `${Math.min(settings.bars, Math.floor(beatPosition / 4) + 1)} / ${settings.bars}`
 				: "Ready";
 	}
+	const eyebrow = countingIn
+		? "Count-in"
+		: chord
+			? "Play this chord"
+			: rhythm
+				? phase === "active"
+					? "Current bar"
+					: "Rhythm drill"
+				: scalePreview
+					? "Scale preview"
+					: listening
+						? "Lick preview"
+						: "Next note";
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
 				<div className="min-w-0">
 					<div className="flex flex-wrap items-center gap-2">
 						<h2 className="text-xl leading-tight font-semibold tracking-tight">
-							{titleFor(settings)}
+							{practice.calibrating ? "Timing calibration" : titleFor(settings)}
 						</h2>
 						{queue && (
 							<Badge className="h-6 gap-1 bg-brand-soft pr-0.5 pl-2 text-brand">
 								<ListMusic />
 								Queue {queue.position + 1}/{queue.total}
+								{queue.skip && (
+									<Button
+										size="icon-xs"
+										variant="ghost"
+										className="size-5 rounded-full hover:bg-brand/15 hover:text-brand"
+										aria-label="Skip to the next exercise"
+										title="Skip to the next exercise"
+										onClick={queue.skip}
+									>
+										<SkipForward />
+									</Button>
+								)}
 								<Button
 									size="icon-xs"
 									variant="ghost"
@@ -152,7 +239,7 @@ export function PracticeStage({
 							</Badge>
 						)}
 					</div>
-					{settings.mode === "lick" && (
+					{(settings.mode === "lick" || settings.timed) && !practice.calibrating && (
 						<p className="mt-0.5 text-sm text-muted-foreground">{detailFor(settings)}</p>
 					)}
 				</div>
@@ -175,28 +262,49 @@ export function PracticeStage({
 						/>
 					)}
 					{settings.mode === "lick" && canPreview && (
-						<Shortcut
-							label={listening ? "Stop lick preview" : "Hear the lick at this tempo"}
-							keys="L"
-							trigger={
-								<Toggle
-									size="lg"
-									className="text-muted-foreground aria-pressed:bg-brand-soft aria-pressed:text-brand"
-									pressed={listening}
-									onPressedChange={listen}
-								>
-									{listening ? <Square /> : <Headphones />}
-									{listening ? "Stop" : "Listen"}
-								</Toggle>
-							}
-						/>
+						<>
+							<Shortcut
+								label="Loop the preview"
+								trigger={
+									<Toggle
+										size="lg"
+										aria-label="Loop the preview"
+										className="text-muted-foreground aria-pressed:bg-brand-soft aria-pressed:text-brand"
+										pressed={loopPreview}
+										onPressedChange={toggleLoopPreview}
+									>
+										<Repeat />
+									</Toggle>
+								}
+							/>
+							<Shortcut
+								label={listening ? "Stop lick preview" : "Hear the lick at this tempo"}
+								keys="L"
+								trigger={
+									<Toggle
+										size="lg"
+										className="text-muted-foreground aria-pressed:bg-brand-soft aria-pressed:text-brand"
+										pressed={listening}
+										onPressedChange={listen}
+									>
+										{listening ? <Square /> : <Headphones />}
+										{listening ? "Stop" : "Listen"}
+									</Toggle>
+								}
+							/>
+						</>
 					)}
 					{active && (
 						<Shortcut
 							label="Restart exercise"
 							keys="R"
 							trigger={
-								<Button variant="outline" size="icon" onClick={start} aria-label="Restart practice">
+								<Button
+									variant="outline"
+									size="icon"
+									onClick={restart}
+									aria-label="Restart practice"
+								>
 									<RotateCcw />
 								</Button>
 							}
@@ -230,15 +338,24 @@ export function PracticeStage({
 					<>
 						<CheckCircle2 className="mb-1 text-success" size={24} />
 						<span className="text-xs font-semibold tracking-widest text-brand uppercase">
-							Exercise complete
+							{queue?.finished ? "Queue complete" : "Exercise complete"}
 						</span>
-						<strong className="my-1 font-mono text-[clamp(3rem,6vw,4.75rem)] leading-[1.05] font-semibold -tracking-[.08em] tabular-nums data-[compact=true]:font-sans data-[compact=true]:text-[clamp(2.25rem,4.5vw,3.5rem)] data-[compact=true]:-tracking-[.035em]">
+						<strong className="my-1 font-mono text-[clamp(3rem,6vw,4.75rem)] leading-[1.05] font-semibold -tracking-[.08em] tabular-nums">
 							{score}%
 						</strong>
 						<p className="mt-0.5 text-sm text-muted-foreground">
 							{view?.correct} correct · {view?.mistakes}{" "}
 							{view?.mistakes === 1 ? "mistake" : "mistakes"}
 						</p>
+						{view && view.insights.length > 0 && (
+							<ul className="mt-2 grid gap-0.5 text-sm">
+								{view.insights.map((tip) => (
+									<li key={tip} className="flex items-center justify-center gap-1.5">
+										<Lightbulb className="size-3.5 shrink-0 text-warning" /> {tip}
+									</li>
+								))}
+							</ul>
+						)}
 						<div className="mt-2.5 flex flex-wrap justify-center gap-2">
 							<Shortcut
 								label="Repeat exercise"
@@ -260,39 +377,41 @@ export function PracticeStage({
 									}
 								/>
 							) : (
-								!rhythm && (
+								!rhythm &&
+								!queue && (
 									<Shortcut
-										label="Change to the next root"
+										label={`Change to ${nextRootLabel}`}
 										keys="N"
 										trigger={
 											<Button size="sm" variant="outline" onClick={nextRoot}>
-												Next root
+												Next key
 											</Button>
 										}
 									/>
 								)
 							)}
+							{queue?.finished && (
+								<Button size="sm" variant="outline" onClick={queue.end}>
+									Done
+								</Button>
+							)}
 						</div>
-						{autoAdvance && nextExercise && (
-							<p className="mt-1.5 text-xs text-muted-foreground">Advancing in a moment…</p>
+						{countdown && (
+							<p
+								className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground"
+								role="status"
+							>
+								{countdown.label} in {countdown.seconds}s
+								<Button size="xs" variant="ghost" onClick={countdown.cancel}>
+									Cancel
+								</Button>
+							</p>
 						)}
 					</>
 				) : (
 					<>
 						<span className="text-xs font-semibold tracking-widest text-brand uppercase">
-							{chord
-								? "Play this chord"
-								: rhythm
-									? countingIn
-										? "Count-in"
-										: phase === "active"
-											? "Current bar"
-											: "Rhythm drill"
-									: scalePreview
-										? "Scale preview"
-										: listening
-											? "Lick preview"
-											: "Next note"}
+							{eyebrow}
 						</span>
 						<strong
 							className="my-1 font-mono text-[clamp(3rem,6vw,4.75rem)] leading-[1.05] font-semibold -tracking-[.08em] tabular-nums data-[compact=true]:font-sans data-[compact=true]:text-[clamp(2.25rem,4.5vw,3.5rem)] data-[compact=true]:-tracking-[.035em]"
@@ -301,17 +420,21 @@ export function PracticeStage({
 							{target}
 						</strong>
 						<p className="mt-0.5 text-sm text-muted-foreground">
-							{current
-								? `${inversions[current.inversion]}${chordGuidance ? ` · ${chordGuidance}` : ""}`
-								: rhythm
-									? "Play any key on the marked beats"
-									: scalePreview
-										? "The full note sequence is shown below"
-										: listening
-											? "Listen to the phrasing"
-											: hints
-												? "Match the highlighted key"
-												: "Keyboard hints are off"}
+							{practice.calibrating
+								? "Tap any key exactly on each click. Your typical offset becomes the timing adjustment."
+								: current
+									? `${inversions[current.inversion]}${chordGuidance ? ` · ${chordGuidance}` : ""}`
+									: rhythm
+										? "Play any key on the marked beats"
+										: scalePreview
+											? "The full note sequence is shown below"
+											: listening
+												? "Listen to the phrasing"
+												: timedNotes
+													? "Play each note on its beat"
+													: hints
+														? "Match the highlighted key"
+														: "Keyboard hints are off"}
 						</p>
 						{chord && phase === "active" && selected.length > 0 && (
 							<Button className="mt-2.5" size="sm" onClick={checkSelected}>
@@ -341,25 +464,31 @@ export function PracticeStage({
 											}
 										>
 											<span>{beatIndex + 1}</span>
-											<div className="relative mt-0.5">
-												{beats.map(
-													(at, i) =>
-														at >= whole &&
-														at < whole + 1 && (
-															<span
-																key={i}
-																className="absolute size-1.5 rounded-full bg-current data-[grade=correct]:text-success data-[grade=wrong]:text-destructive data-[grade=timing]:text-warning"
-																style={{ left: `${10 + (at - whole) * 80}%` }}
-																data-grade={
-																	view?.graded[i] === true
-																		? "correct"
-																		: view?.graded[i] === false
-																			? "wrong"
-																			: undefined
-																}
-															/>
-														),
-												)}
+											<div className="relative mt-0.5 h-3">
+												{beats.map((at, i) => {
+													if (at < whole || at >= whole + 1) {
+														return null;
+													}
+													const grade =
+														view?.graded[i] === true
+															? "correct"
+															: view?.graded[i] === false
+																? "wrong"
+																: undefined;
+													return (
+														<span
+															key={i}
+															className="absolute top-0 grid size-3 -translate-x-1/2 place-items-center text-[10px] leading-none font-bold data-[grade=correct]:text-success data-[grade=wrong]:text-destructive"
+															style={{ left: `${10 + (at - whole) * 80}%` }}
+															data-grade={grade}
+															aria-label={
+																grade === "correct" ? "hit" : grade === "wrong" ? "missed" : "beat"
+															}
+														>
+															{grade === "correct" ? "●" : grade === "wrong" ? "✕" : "○"}
+														</span>
+													);
+												})}
 											</div>
 										</div>
 									);
@@ -377,30 +506,47 @@ export function PracticeStage({
 				>
 					{(chord ? chordSteps : notes).map((item, index) => {
 						const done = phase === "complete" || index < completed;
+						const offTime = done && view?.graded[index] === false;
 						const next =
 							!scalePreview && (listening ? index === previewStep : !done && index === completed);
 						let label = "•";
 						if (typeof item !== "number") {
-							const root = roots[pitchClass(item.root)];
+							const stepNames = namesFor(settings, item);
+							const root = formatSpelling(stepNames[pitchClass(item.root)]);
 							label =
 								settings.chordDrill === "Chromatic"
 									? root
-									: ["Root", "1st", "2nd", "3rd"][item.inversion];
+									: isProgression(settings.chordDrill)
+										? `${root}${chordSymbols[item.quality]}`
+										: ["Root", "1st", "2nd", "3rd"][item.inversion];
 							if (hints) {
-								label = `${label} · ${noteName(item.notes[0])}`;
+								label = `${label} · ${noteName(item.notes[0], stepNames)}`;
 							}
 						} else if (showNotes || done) {
-							label = noteName(item);
+							label = noteName(item, names);
 						}
+						const finger = typeof item === "number" && hints ? fingering?.[index] : undefined;
 						return (
 							<span
 								key={index}
 								ref={next ? activeStep : undefined}
-								className="inline-flex min-w-9 shrink-0 items-center justify-center gap-0.5 rounded-md px-1.5 py-1 text-xs text-muted-foreground/75 transition-colors data-[state=next]:bg-brand-soft data-[state=next]:font-semibold data-[state=next]:text-brand data-[state=next]:ring-1 data-[state=next]:ring-brand/40 data-[state=done]:text-success"
-								data-state={next ? "next" : done ? "done" : undefined}
+								className="inline-flex min-w-9 shrink-0 flex-col items-center justify-center rounded-md px-1.5 py-1 text-xs text-muted-foreground/75 transition-colors data-[state=next]:bg-brand-soft data-[state=next]:font-semibold data-[state=next]:text-brand data-[state=next]:ring-1 data-[state=next]:ring-brand/40 data-[state=done]:text-success data-[state=late]:text-warning"
+								data-state={next ? "next" : offTime ? "late" : done ? "done" : undefined}
 							>
-								{done && !listening && <Check size={13} />}
-								{label}
+								<span className="inline-flex items-center gap-0.5">
+									{done &&
+										!listening &&
+										(offTime ? <CircleAlert size={12} /> : <Check size={13} />)}
+									{label}
+								</span>
+								{finger !== undefined && (
+									<span
+										className="text-[10px] text-muted-foreground"
+										aria-label={`finger ${finger}`}
+									>
+										{finger}
+									</span>
+								)}
 							</span>
 						);
 					})}
@@ -409,13 +555,15 @@ export function PracticeStage({
 			<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
 				<div
 					className="flex min-h-6 min-w-0 items-center gap-2 text-sm text-muted-foreground [&>svg]:shrink-0 data-[grade=correct]:text-success data-[grade=wrong]:text-destructive data-[grade=timing]:text-warning"
-					role="status"
 					data-grade={feedback.kind}
 				>
-					<Icon size={17} />{" "}
+					<Icon size={17} aria-hidden="true" />{" "}
 					{lickPreview.status === "unavailable"
 						? "Lick preview audio is unavailable."
 						: feedback.text}
+				</div>
+				<div className="sr-only" aria-live="polite" role="status">
+					{announcement}
 				</div>
 				<dl className="flex items-center gap-5 text-xs text-muted-foreground [&_dd]:font-mono [&_dd]:text-sm [&_dd]:font-semibold [&_dd]:text-foreground [&_dd]:tabular-nums [&>div]:flex [&>div]:items-baseline [&>div]:gap-1.5">
 					<div>

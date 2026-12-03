@@ -6,19 +6,31 @@ export type Backing = (typeof backingStyles)[number];
 export const ticksPerBeat = 6;
 export const ticksPerBar = 4 * ticksPerBeat;
 
-type Harmony = { root: number; intervals: readonly number[] };
-type Voice = { note: number; length: number; level: number; instrument: "bass" | "chord" };
+export const feels = ["Auto", "Straight", "Swing"] as const;
+export type Feel = (typeof feels)[number];
+export type Harmony = { root: number; intervals: readonly number[] };
+type Voice = { note: number; length: number; level: number; instrument: "bass" | "pad" };
 
-export function harmonyFor(settings: Settings, chordRoot: number, tick: number): Harmony {
+/** Swing suits the blues and jazz material; scales and chords default to straight eighths. */
+export function swingFor(settings: Settings, feel: Feel) {
+	if (feel !== "Auto") {
+		return feel === "Swing";
+	}
+	return settings.mode === "lick" || (settings.mode === "scale" && settings.scale === "Blues");
+}
+
+export function harmonyFor(settings: Settings, chord: Harmony | null, tick: number): Harmony {
 	if (settings.mode === "lick") {
 		const lick = licks[settings.lick];
-		const beat = (tick % (lick.bars * ticksPerBar)) / ticksPerBeat;
-		const [, offset, intervals] =
+		const bars = settings.section === "all" ? lick.bars : 1;
+		const offset = settings.section === "all" ? 0 : (settings.section - 1) * 4;
+		const beat = (tick % (bars * ticksPerBar)) / ticksPerBeat + offset;
+		const [, root, intervals] =
 			[...lick.harmony].reverse().find(([start]) => start <= beat) ?? lick.harmony[0];
-		return { root: settings.root + offset, intervals };
+		return { root: settings.root + root, intervals };
 	}
 	if (settings.mode === "chord") {
-		return { root: chordRoot, intervals: chords[settings.chord] };
+		return chord ?? { root: settings.root, intervals: chords[settings.chord] };
 	}
 	if (settings.mode === "scale") {
 		// Build the vamp from the chosen scale, including its altered fifth or sixth when present.
@@ -43,49 +55,44 @@ export function harmonyFor(settings: Settings, chordRoot: number, tick: number):
 
 export function backingVoices(
 	settings: Settings,
-	chordRoot: number,
+	chord: Harmony | null,
 	tick: number,
 	backing: Backing,
+	swing = true,
 ): Voice[] {
 	if (backing === "Off" || tick < 0) {
 		return [];
 	}
 	const slot = tick % ticksPerBar;
-	if (
-		slot !== 0 &&
-		slot !== 4 &&
-		slot !== 6 &&
-		slot !== 12 &&
-		slot !== 16 &&
-		slot !== 18 &&
-		slot !== 22
-	) {
+	// The offbeat eighth lands two-thirds through a swung beat, or halfway when straight.
+	const off = swing ? 4 : 3;
+	const bassSlots = [0, 6, 12, 18, 18 + off];
+	const chordSlots = [0, off, 12, 12 + off, 18 + off];
+	const playsChord = backing === "Bass & chords" && chordSlots.includes(slot);
+	if (!bassSlots.includes(slot) && !playsChord) {
 		return [];
 	}
-	const { root, intervals } = harmonyFor(settings, chordRoot, tick);
+	const { root, intervals } = harmonyFor(settings, chord, tick);
 	const bass = 36 + pitchClass(root);
 	const fifth = intervals.find((note) => note >= 6 && note <= 8) ?? 7;
 	const third = intervals.find((note) => note === 3 || note === 4) ?? fifth;
 	const voices: Voice[] = [];
-	if (slot === 0 || slot === 6 || slot === 12 || slot === 18 || slot === 22) {
+	if (bassSlots.includes(slot)) {
 		const offset = slot === 0 || slot === 12 ? 0 : slot === 6 ? fifth : slot === 18 ? 12 : third;
 		voices.push({
 			note: bass + offset,
-			length: slot === 22 ? 0.24 : 0.68,
+			length: slot === 18 + off ? 0.24 : 0.68,
 			level: slot === 0 ? 0.16 : 0.11,
 			instrument: "bass",
 		});
 	}
-	if (
-		backing === "Bass & chords" &&
-		(slot === 0 || slot === 4 || slot === 12 || slot === 16 || slot === 22)
-	) {
+	if (playsChord) {
 		for (const offset of intervals) {
 			voices.push({
 				note: 53 + pitchClass(root + offset - 53),
 				length: slot === 0 || slot === 12 ? 0.62 : 0.26,
 				level: slot === 0 || slot === 12 ? 0.055 : 0.034,
-				instrument: "chord",
+				instrument: "pad",
 			});
 		}
 	}

@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiPracticeRouteImport } from './routes/api/practice'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiPracticeExportRouteImport } from './routes/api/practice.export'
+import { Route as ApiPracticeProgressRouteImport } from './routes/api/practice.progress'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,38 +36,73 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPracticeExportRoute = ApiPracticeExportRouteImport.update({
+  id: '/export',
+  path: '/export',
+  getParentRoute: () => ApiPracticeRoute,
+} as any)
+const ApiPracticeProgressRoute = ApiPracticeProgressRouteImport.update({
+  id: '/progress',
+  path: '/progress',
+  getParentRoute: () => ApiPracticeRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/health': typeof ApiHealthRoute
-  '/api/practice': typeof ApiPracticeRoute
+  '/api/practice': typeof ApiPracticeRouteWithChildren
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/practice/export': typeof ApiPracticeExportRoute
+  '/api/practice/progress': typeof ApiPracticeProgressRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/health': typeof ApiHealthRoute
-  '/api/practice': typeof ApiPracticeRoute
+  '/api/practice': typeof ApiPracticeRouteWithChildren
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/practice/export': typeof ApiPracticeExportRoute
+  '/api/practice/progress': typeof ApiPracticeProgressRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/health': typeof ApiHealthRoute
-  '/api/practice': typeof ApiPracticeRoute
+  '/api/practice': typeof ApiPracticeRouteWithChildren
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/practice/export': typeof ApiPracticeExportRoute
+  '/api/practice/progress': typeof ApiPracticeProgressRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/health' | '/api/practice' | '/api/auth/$'
+  fullPaths:
+    | '/'
+    | '/api/health'
+    | '/api/practice'
+    | '/api/auth/$'
+    | '/api/practice/export'
+    | '/api/practice/progress'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/health' | '/api/practice' | '/api/auth/$'
-  id: '__root__' | '/' | '/api/health' | '/api/practice' | '/api/auth/$'
+  to:
+    | '/'
+    | '/api/health'
+    | '/api/practice'
+    | '/api/auth/$'
+    | '/api/practice/export'
+    | '/api/practice/progress'
+  id:
+    | '__root__'
+    | '/'
+    | '/api/health'
+    | '/api/practice'
+    | '/api/auth/$'
+    | '/api/practice/export'
+    | '/api/practice/progress'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiHealthRoute: typeof ApiHealthRoute
-  ApiPracticeRoute: typeof ApiPracticeRoute
+  ApiPracticeRoute: typeof ApiPracticeRouteWithChildren
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -99,13 +136,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/practice/export': {
+      id: '/api/practice/export'
+      path: '/export'
+      fullPath: '/api/practice/export'
+      preLoaderRoute: typeof ApiPracticeExportRouteImport
+      parentRoute: typeof ApiPracticeRoute
+    }
+    '/api/practice/progress': {
+      id: '/api/practice/progress'
+      path: '/progress'
+      fullPath: '/api/practice/progress'
+      preLoaderRoute: typeof ApiPracticeProgressRouteImport
+      parentRoute: typeof ApiPracticeRoute
+    }
   }
 }
+
+interface ApiPracticeRouteChildren {
+  ApiPracticeExportRoute: typeof ApiPracticeExportRoute
+  ApiPracticeProgressRoute: typeof ApiPracticeProgressRoute
+}
+
+const ApiPracticeRouteChildren: ApiPracticeRouteChildren = {
+  ApiPracticeExportRoute: ApiPracticeExportRoute,
+  ApiPracticeProgressRoute: ApiPracticeProgressRoute,
+}
+
+const ApiPracticeRouteWithChildren = ApiPracticeRoute._addFileChildren(
+  ApiPracticeRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiHealthRoute: ApiHealthRoute,
-  ApiPracticeRoute: ApiPracticeRoute,
+  ApiPracticeRoute: ApiPracticeRouteWithChildren,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

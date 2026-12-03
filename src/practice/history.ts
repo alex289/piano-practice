@@ -1,26 +1,50 @@
 import { z } from "zod";
-import { chordDrills, chords, directions, patterns, scales } from "./exercises.ts";
+import {
+	chordDrills,
+	chords,
+	directions,
+	lickSections,
+	patterns,
+	scales,
+	type Settings,
+} from "./exercises.ts";
 import { licks } from "./licks.ts";
 
+/** Scale names from earlier releases that now map to another entry. */
+const renamedScales: Record<string, string> = { "Aeolian (natural minor)": "Natural minor" };
+
+/**
+ * Settings saved in history, the queue, or preferences. Fields added after the first release
+ * have defaults so older saved settings still load.
+ */
 export const settingsSchema = z
 	.object({
 		mode: z.enum(["scale", "chord", "rhythm", "lick"]),
 		root: z.number().int().min(0).max(11),
-		scale: z.enum(Object.keys(scales) as (keyof typeof scales)[]),
+		scale: z.preprocess(
+			(value) => (typeof value === "string" ? (renamedScales[value] ?? value) : value),
+			z.enum(Object.keys(scales) as (keyof typeof scales)[]),
+		),
 		chord: z.enum(Object.keys(chords) as (keyof typeof chords)[]),
 		inversion: z.union([z.number().int().min(0).max(3), z.literal("all")]),
 		chordDrill: z.enum(chordDrills),
 		lick: z.enum(Object.keys(licks) as (keyof typeof licks)[]),
 		direction: z.enum(directions),
-		octaves: z.union([z.literal(1), z.literal(2)]),
+		octaves: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
 		pattern: z.enum(Object.keys(patterns) as (keyof typeof patterns)[]),
 		bars: z.union([z.literal(1), z.literal(2), z.literal(4)]),
 		bpm: z.number().int().min(30).max(240),
+		register: z
+			.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)])
+			.default(3),
+		timed: z.boolean().default(false),
+		subdivision: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).default(2),
+		section: z.union([z.literal(lickSections[0]), z.literal(1), z.literal(2)]).default("all"),
 	})
 	.refine(
 		(settings) =>
 			settings.inversion === "all" || settings.inversion < chords[settings.chord].length,
-	);
+	) satisfies z.ZodType<Settings, unknown>;
 
 /** A v4 UUID. `crypto.randomUUID` is missing outside secure contexts, such as plain-HTTP LAN hosts. */
 export function randomId() {
@@ -42,9 +66,13 @@ export const attemptInput = z.object({
 	elapsedMs: z.number().int().min(0).max(86_400_000),
 });
 export type AttemptInput = z.infer<typeof attemptInput>;
+/** A saved attempt. `createdAt` is an ISO timestamp. */
 export type Attempt = AttemptInput & { createdAt: string };
 export type History = {
 	authProviderId: string | null;
-	user: { name: string } | null;
+	user: { id: string; name: string } | null;
+	/** Newest first. */
 	attempts: Attempt[];
+	/** Pass as `cursor` to load the next page, or null on the last page. */
+	nextCursor: string | null;
 };

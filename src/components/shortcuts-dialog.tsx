@@ -8,7 +8,7 @@ const groups = [
 			["Space", "Start or stop"],
 			["R", "Restart"],
 			["Enter", "Again, after results"],
-			["N", "Next exercise or root"],
+			["N", "Next exercise or key"],
 			["1 – 4", "Switch exercise mode"],
 		],
 	},
@@ -27,6 +27,7 @@ const groups = [
 			["V", "Preview whole scale"],
 			["L", "Listen to lick"],
 			["?", "Show this list"],
+			[",", "Preferences"],
 		],
 	},
 ] as const;

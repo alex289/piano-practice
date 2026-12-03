@@ -1,32 +1,53 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { audioContext, click, noteTone } from "./audio";
-import { backingVoices, ticksPerBar, ticksPerBeat, type Backing } from "./backing";
-import type { Settings } from "./exercises";
-import { licks } from "./licks";
+import { audioContext, audioTimeFor, click, createBus, noteTone } from "./audio";
+import { backingVoices, ticksPerBar, ticksPerBeat, type Backing, type Harmony } from "./backing";
+import { exerciseFor, type Range, type Settings } from "./exercises";
 
+const lookahead = 0.12;
+const grace = 0.04;
+
+/**
+ * Schedules the metronome and backing. Times are aligned to when sound is heard, so a timed
+ * run's beat one at `run.startAt` is the moment the player hears it.
+ */
 export function usePracticeAudio({
 	settings,
 	metronome,
-	runStart,
-	chordRoot,
+	run,
+	chord,
 	backing,
 	volume,
+	clickVolume,
+	swing,
 }: {
 	settings: Settings;
 	metronome: boolean;
-	runStart: number | null;
-	chordRoot: number;
+	/** The active run's start, and its length in beats when it is graded against the clock. */
+	run: { startAt: number; length: number | null } | null;
+	chord: Harmony | null;
 	backing: Backing;
 	volume: number;
+	clickVolume: number;
+	swing: boolean;
 }) {
 	const [beat, setBeat] = useState(-1);
-	const rhythmBars = runStart !== null && settings.mode === "rhythm" ? settings.bars : null;
-	const clicks = metronome || rhythmBars !== null;
-	const activeBacking = runStart === null ? "Off" : backing;
+	const [error, setError] = useState(false);
+	const runStart = run?.startAt ?? null;
+	const timedBeats = run?.length ?? null;
+	const clicks = metronome || timedBeats !== null;
+	const activeBacking = run === null ? "Off" : backing;
 	const bpm = settings.bpm;
-	const accompany = useEffectEvent(
+	/** Where the last scheduler left off, so a tempo change continues from the same beat. */
+	const anchor = useRef<{ key: number | null; tick: number; at: number } | null>(null);
+	const sound = useEffectEvent(
 		(context: AudioContext, output: AudioNode, at: number, tick: number, beatLength: number) => {
-			for (const voice of backingVoices(settings, chordRoot, tick, backing)) {
+			if (clicks && tick % ticksPerBeat === 0) {
+				click(context, at, tick % ticksPerBar === 0, output, clickVolume);
+			}
+			if (activeBacking === "Off" || tick < 0) {
+				return;
+			}
+			for (const voice of backingVoices(settings, chord, tick, backing, swing)) {
 				noteTone(
 					context,
 					at,
@@ -34,7 +55,7 @@ export function usePracticeAudio({
 					voice.length * beatLength,
 					voice.level * volume,
 					output,
-					voice.instrument === "bass" ? "triangle" : "sine",
+					voice.instrument,
 				);
 			}
 		},
@@ -42,47 +63,48 @@ export function usePracticeAudio({
 
 	useEffect(() => {
 		if (!clicks && activeBacking === "Off") {
+			anchor.current = null;
 			return;
 		}
 		let disposed = false;
 		let timer: ReturnType<typeof setInterval> | undefined;
-		let output: GainNode | undefined;
+		let close: (() => void) | undefined;
 		async function schedule() {
 			try {
 				const context = await audioContext();
 				if (disposed) {
 					return;
 				}
-				const bus = context.createGain();
-				bus.connect(context.destination);
-				output = bus;
+				setError(false);
+				const output = createBus(context);
+				close = output.close;
 				const beatLength = 60 / bpm;
 				const tickLength = beatLength / ticksPerBeat;
-				const first =
-					runStart === null
+				const previous = anchor.current;
+				const resume = timedBeats === null && previous?.key === runStart && previous !== null;
+				const first = resume
+					? previous.at - previous.tick * tickLength
+					: runStart === null
 						? context.currentTime + 0.06
-						: context.currentTime + (runStart - performance.now()) / 1000;
-				const lowest = rhythmBars === null ? 0 : -ticksPerBar;
-				const end = rhythmBars === null ? Infinity : rhythmBars * ticksPerBar;
-				const grace = 0.04;
+						: audioTimeFor(context, runStart);
+				const lowest = timedBeats === null ? 0 : -ticksPerBar;
+				const end = timedBeats === null ? Infinity : timedBeats * ticksPerBeat;
 				let tick = Math.max(lowest, Math.ceil((context.currentTime - first - grace) / tickLength));
 				function update() {
 					const now = context.currentTime;
 					// Skip missed ticks after a suspended tab instead of queuing a burst of notes.
 					tick = Math.max(tick, Math.ceil((now - first - grace) / tickLength));
-					while (tick < end && first + tick * tickLength < now + 0.12) {
-						const at = Math.max(first + tick * tickLength, now);
-						if (clicks && tick % ticksPerBeat === 0) {
-							click(context, at, tick % ticksPerBar === 0, bus);
-						}
-						if (activeBacking !== "Off" && tick >= 0) {
-							accompany(context, bus, at, tick, beatLength);
-						}
+					while (tick < end && first + tick * tickLength < now + lookahead) {
+						sound(context, output.bus, Math.max(first + tick * tickLength, now), tick, beatLength);
 						tick++;
 					}
-					const current = Math.floor((now - first) / tickLength);
+					anchor.current = { key: runStart, tick, at: first + tick * tickLength };
+					const heard = audioTimeFor(context, performance.now());
+					const current = Math.floor((heard - first) / tickLength);
 					setBeat(
-						current >= lowest && current < end ? (Math.floor(current / ticksPerBeat) + 4) % 4 : -1,
+						current >= lowest && current < end
+							? ((Math.floor(current / ticksPerBeat) % 4) + 4) % 4
+							: -1,
 					);
 				}
 				update();
@@ -90,6 +112,7 @@ export function usePracticeAudio({
 			} catch {
 				if (!disposed) {
 					setBeat(-1);
+					setError(true);
 				}
 			}
 		}
@@ -97,13 +120,26 @@ export function usePracticeAudio({
 		return () => {
 			disposed = true;
 			clearInterval(timer);
-			output?.disconnect();
+			close?.();
 		};
-	}, [activeBacking, bpm, clicks, rhythmBars, runStart]);
+	}, [activeBacking, bpm, clicks, timedBeats, runStart]);
 
-	return clicks || activeBacking !== "Off" ? beat : -1;
+	return { beat: clicks || activeBacking !== "Off" ? beat : -1, error };
 }
 
+export type PreviewOptions = {
+	settings: Settings;
+	range: Range;
+	loop: boolean;
+	countIn: boolean;
+	backing: Backing;
+	backingVolume: number;
+	previewVolume: number;
+	clickVolume: number;
+	swing: boolean;
+};
+
+/** Plays a lick at the current tempo, optionally with a count-in, backing, and looping. */
 export function useLickPreview() {
 	const [status, setStatus] = useState<"idle" | "loading" | "playing" | "unavailable">("idle");
 	const [noteIndex, setNoteIndex] = useState(-1);
@@ -118,51 +154,100 @@ export function useLickPreview() {
 
 	useEffect(() => () => cancel.current?.(), []);
 
-	async function play(settings: Settings) {
+	async function play(options: PreviewOptions) {
 		stop();
 		setStatus("loading");
 		let disposed = false;
 		let timer: ReturnType<typeof setInterval> | undefined;
-		let bus: GainNode | undefined;
+		let close: (() => void) | undefined;
 		cancel.current = () => {
 			disposed = true;
 			clearInterval(timer);
-			bus?.disconnect();
+			close?.();
 		};
 		try {
 			const context = await audioContext();
 			if (disposed) {
 				return;
 			}
-			const output = context.createGain();
-			output.connect(context.destination);
-			bus = output;
-			const lick = licks[settings.lick];
-			const beatLength = 60 / settings.bpm;
-			const first = context.currentTime + 0.06;
-			const root = 48 + settings.root;
-			for (const [index, [beat, offset]] of lick.notes.entries()) {
-				const nextBeat = lick.notes[index + 1]?.[0] ?? beat + 1;
-				const length = Math.min(0.85, (nextBeat - beat) * 0.9);
-				noteTone(
-					context,
-					first + beat * beatLength,
-					root + offset,
-					length * beatLength,
-					0.15,
-					output,
-				);
+			const output = createBus(context);
+			close = output.close;
+			const { settings } = options;
+			const exercise = exerciseFor({ ...settings, timed: true }, options.range, options.swing);
+			if (exercise.kind !== "notes" || !exercise.times) {
+				stop();
+				return;
 			}
+			const { notes, times, length = 4 } = exercise;
+			const beatLength = 60 / settings.bpm;
+			const tickLength = beatLength / ticksPerBeat;
+			const loopTicks = length * ticksPerBeat;
+			const noteTicks = times.map((beat) => Math.round(beat * ticksPerBeat));
+			const lowest = options.countIn ? -ticksPerBar : 0;
+			const first = context.currentTime + 0.08 - lowest * tickLength;
+			const last = options.loop ? Infinity : loopTicks;
+			let tick = lowest;
 			setStatus("playing");
-			timer = setInterval(() => {
-				const beat = (context.currentTime - first) / beatLength;
-				if (beat >= lick.notes[lick.notes.length - 1][0] + 0.9) {
+			function update() {
+				const now = context.currentTime;
+				while (tick < last && first + tick * tickLength < now + lookahead) {
+					const at = Math.max(first + tick * tickLength, now);
+					if (tick < 0) {
+						if (tick % ticksPerBeat === 0) {
+							click(context, at, tick % ticksPerBar === 0, output.bus, options.clickVolume);
+						}
+					} else {
+						const position = tick % loopTicks;
+						for (const [index, noteTick] of noteTicks.entries()) {
+							if (noteTick === position) {
+								const next = times[index + 1] ?? length;
+								const duration = Math.min(0.85, (next - times[index]) * 0.9) * beatLength;
+								noteTone(
+									context,
+									at,
+									notes[index],
+									duration,
+									0.15 * options.previewVolume,
+									output.bus,
+								);
+							}
+						}
+						for (const voice of backingVoices(
+							settings,
+							null,
+							position,
+							options.backing,
+							options.swing,
+						)) {
+							noteTone(
+								context,
+								at,
+								voice.note,
+								voice.length * beatLength,
+								voice.level * options.backingVolume,
+								output.bus,
+								voice.instrument,
+							);
+						}
+					}
+					tick++;
+				}
+				const heard = Math.floor((audioTimeFor(context, performance.now()) - first) / tickLength);
+				if (heard >= last + ticksPerBeat) {
 					stop();
 					return;
 				}
-				const next = lick.notes.findIndex(([startsAt]) => startsAt > beat);
-				setNoteIndex(next < 0 ? lick.notes.length - 1 : next - 1);
-			}, 25);
+				const position = heard < 0 ? -1 : heard % loopTicks;
+				let index = -1;
+				for (const [candidate, noteTick] of noteTicks.entries()) {
+					if (noteTick <= position) {
+						index = candidate;
+					}
+				}
+				setNoteIndex(index);
+			}
+			update();
+			timer = setInterval(update, 25);
 		} catch {
 			if (!disposed) {
 				stop();

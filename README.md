@@ -7,7 +7,7 @@ Self-hosted piano practice with USB MIDI and instant feedback.<br><br>
 <a href="https://github.com/alex289/piano-practice/issues"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/alex289/piano-practice/issues.svg?logo=github&mode=dark&size=sm&variant=outline"><img alt="Open issues" src="https://shieldcn.dev/github/alex289/piano-practice/issues.svg?logo=github&logoColor=%23181717&mode=light&size=sm&variant=outline"></picture></a>
 <a href="https://github.com/alex289/piano-practice/blob/main/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/alex289/piano-practice/license.svg?logo=opensourceinitiative&logoColor=%233da639&mode=dark&size=sm&variant=outline"><img alt="MIT License" src="https://shieldcn.dev/github/alex289/piano-practice/license.svg?logo=opensourceinitiative&logoColor=%233da639&mode=light&size=sm&variant=outline"></picture></a>
 
-<img src=".github/demo.png" width="820" alt="A C major scale in progress, with the next note highlighted on the piano keyboard">
+<img src=".github/demo.png" width="820" alt="C major scale practice in a 12-key queue, with G3 highlighted on the piano keyboard">
 </div>
 
 Preview scales, practice chord inversions and ii–V–I progressions, and learn transposable jazz and blues licks by ear. Play scales and licks in time against a count-in to see whether you rush or drag, queue an exercise in all 12 keys, and track your best accuracy and tempo in each key. Use a USB MIDI piano, the on-screen keys, or your computer keyboard, with a metronome and optional bass and chord backing.

@@ -386,8 +386,11 @@ export function Keyboard(props: Props) {
 	);
 
 	return (
-		<section className="mt-auto border-t border-border bg-card" aria-label="Practice keyboard">
-			<div className="mx-auto max-w-[1490px] px-6 pt-2.5 pb-5 max-sm:px-0 max-sm:pt-1.5 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] landscape-compact:pt-1 landscape-compact:pb-[max(0.35rem,env(safe-area-inset-bottom))]">
+		<section
+			className="mt-auto border-t border-border bg-card pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+			aria-label="Practice keyboard"
+		>
+			<div className="mx-auto max-w-[1490px] px-6 pt-2.5 pb-5 max-sm:px-0 max-sm:pt-1.5 max-sm:pb-2 landscape-compact:pt-1 landscape-compact:pb-1.5">
 				<div className="mb-2 flex min-h-8 items-center justify-between gap-2 max-sm:mb-1.5 max-sm:px-3 landscape-compact:mb-1">
 					{props.chordSelection ? (
 						<div className="flex w-full items-center justify-between gap-2">

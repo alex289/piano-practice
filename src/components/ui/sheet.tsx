@@ -62,7 +62,16 @@ function SheetContent({
 				{showCloseButton && (
 					<SheetPrimitive.Close
 						data-slot="sheet-close"
-						render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}
+						render={
+							<Button
+								variant="ghost"
+								className={cn(
+									"absolute right-[calc(0.75rem+env(safe-area-inset-right))]",
+									side === "bottom" ? "top-3" : "top-[calc(0.75rem+env(safe-area-inset-top))]",
+								)}
+								size="icon-sm"
+							/>
+						}
 					>
 						<XIcon />
 						<span className="sr-only">Close</span>

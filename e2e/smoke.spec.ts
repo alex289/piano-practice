@@ -159,3 +159,102 @@ test("MIDI reconnects, merges dual-voice notes, and grades block chords", async 
 	await plug(page, true);
 	await expect(page.getByRole("button", { name: "MIDI: Fake Piano" })).toBeVisible();
 });
+
+test("mobile layout fits the keyboard on screen and lets you play scales and chords by touch", async ({
+	browser,
+}) => {
+	const context = await browser.newContext({
+		viewport: { width: 390, height: 664 },
+		hasTouch: true,
+		isMobile: true,
+	});
+	// Simulate iOS Safari where Web MIDI is absent.
+	await context.addInitScript(() => {
+		Object.defineProperty(navigator, "requestMIDIAccess", { value: undefined });
+	});
+	const page = await context.newPage();
+	try {
+		await open(page);
+		await expect(page.getByRole("heading", { name: "C Major" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Exercise setup" })).toBeVisible();
+		await expect(page.getByRole("button", { name: /^MIDI:/ })).toBeHidden();
+
+		const fit = await page.evaluate(() => ({
+			scrollHeight: document.documentElement.scrollHeight,
+			innerHeight: window.innerHeight,
+			scrollWidth: document.documentElement.scrollWidth,
+			innerWidth: window.innerWidth,
+		}));
+		expect(fit.scrollHeight).toBeLessThanOrEqual(fit.innerHeight);
+		expect(fit.scrollWidth).toBeLessThanOrEqual(fit.innerWidth);
+
+		const c3Box = await page.locator('[data-note="48"]').boundingBox();
+		expect(c3Box).not.toBeNull();
+		expect(c3Box!.width).toBeGreaterThanOrEqual(40);
+		expect(c3Box!.y + c3Box!.height).toBeLessThanOrEqual(664);
+
+		// Configure G Major (Up) from the bottom sheet and start right away.
+		await page.getByRole("button", { name: "Exercise setup" }).click();
+		const sheet = page.getByRole("dialog");
+		await expect(sheet).toBeVisible();
+		await sheet.getByRole("button", { name: "G", exact: true }).click();
+		await sheet.getByRole("combobox", { name: "Direction" }).click();
+		await page.getByRole("option", { name: "Up", exact: true }).click();
+		await sheet.getByRole("button", { name: /^Start$/ }).click();
+		await expect(sheet).toBeHidden();
+		await expect(page.getByRole("heading", { name: "G Major" })).toBeVisible();
+
+		// Auto-framing keeps both G3 and G4 within the visible horizontal viewport.
+		await expect
+			.poll(async () => {
+				const low = await page.locator('[data-note="55"]').boundingBox();
+				const high = await page.locator('[data-note="67"]').boundingBox();
+				return Boolean(low && high && low.x >= -2 && high.x + high.width <= 392);
+			})
+			.toBe(true);
+
+		for (const midiNote of [55, 57, 59, 60, 62, 64, 66, 67]) {
+			await page.locator(`[data-note="${midiNote}"]`).tap();
+		}
+		await expect(page.getByText("Exercise complete", { exact: true })).toBeVisible();
+		await expect(page.getByText("8 correct · 0 mistakes")).toBeVisible();
+
+		// Switch to Chords, tap a C Major triad, clear once, then check from the keyboard bar.
+		await page.getByRole("tab", { name: "Chords" }).click();
+		await page.getByRole("button", { name: "Exercise setup" }).click();
+		await sheet.getByRole("button", { name: "C", exact: true }).click();
+		await sheet.getByRole("combobox", { name: "Drill" }).click();
+		await page.getByRole("option", { name: "One register" }).click();
+		await sheet.getByRole("combobox", { name: "Inversion" }).click();
+		await page.getByRole("option", { name: "Root position" }).click();
+		await sheet.getByRole("button", { name: /^Start$/ }).click();
+		await expect(sheet).toBeHidden();
+
+		for (const midiNote of [48, 52, 55]) {
+			await page.locator(`[data-note="${midiNote}"]`).tap();
+		}
+		await expect(page.getByRole("button", { name: "Check chord (3)" })).toBeVisible();
+		await page.getByRole("button", { name: "Clear selected notes" }).click();
+		await expect(page.getByRole("button", { name: /Check chord/ })).toBeHidden();
+
+		for (const midiNote of [48, 52, 55]) {
+			await page.locator(`[data-note="${midiNote}"]`).tap();
+		}
+		await page.getByRole("button", { name: "Check chord (3)" }).click();
+		await expect(page.getByText("Exercise complete", { exact: true })).toBeVisible();
+		await expect(page.getByText("1 correct · 0 mistakes")).toBeVisible();
+
+		// Landscape phone keeps stage and keys visible without vertical scrolling.
+		await page.setViewportSize({ width: 844, height: 390 });
+		await expect
+			.poll(() =>
+				page.evaluate(() => ({
+					scrollHeight: document.documentElement.scrollHeight,
+					innerHeight: window.innerHeight,
+				})),
+			)
+			.toEqual({ scrollHeight: 390, innerHeight: 390 });
+	} finally {
+		await context.close();
+	}
+});

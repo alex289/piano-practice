@@ -84,8 +84,17 @@ export function TempoControl({
 				}}
 			/>
 			<InputGroupAddon align="inline-end" className="gap-0 pr-0.5">
-				<InputGroupText className="pl-1 text-[11px] font-medium tracking-wide">BPM</InputGroupText>
-				<span className="flex gap-1 px-1.5" aria-hidden="true">
+				<InputGroupText
+					className="pl-1 text-[11px] font-medium tracking-wide max-sm:data-[running=false]:pr-1.5"
+					data-running={running}
+				>
+					BPM
+				</InputGroupText>
+				<span
+					className="flex gap-1 px-1.5 max-sm:data-[running=false]:hidden"
+					data-running={running}
+					aria-hidden="true"
+				>
 					{[0, 1, 2, 3].map((i) => (
 						<i
 							className="size-1.5 rounded-full bg-muted-foreground/30 transition-colors duration-75 data-[lit=true]:bg-brand data-[accent=true]:data-[lit=true]:scale-125"

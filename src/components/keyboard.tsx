@@ -106,7 +106,10 @@ export function Keyboard(props: Props) {
 	}
 
 	return (
-		<section className="mt-auto border-t border-border bg-card" aria-label="Practice keyboard">
+		<section
+			className="mt-auto border-t border-border bg-card pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+			aria-label="Practice keyboard"
+		>
 			<div className="mx-auto max-w-[1490px] px-6 pt-2.5 pb-5 max-sm:px-3 max-sm:pb-3">
 				<div className="mb-2 flex flex-wrap items-center justify-between gap-2">
 					<p className="flex items-center gap-1.5 text-xs text-muted-foreground max-md:hidden">
@@ -266,7 +269,7 @@ export function Keyboard(props: Props) {
 										type="button"
 										data-note={note}
 										tabIndex={note === tabStop ? 0 : -1}
-										className={`absolute flex touch-pan-x flex-col items-center justify-end rounded-b-md border p-0 font-mono text-[clamp(.61rem,1vw,.78rem)] transition-[background,box-shadow,opacity] duration-150 focus-visible:z-[3] data-[outside=true]:opacity-45 motion-reduce:transition-none data-[state=target]:bg-(--key-target) data-[state=target]:text-(--key-target-ink) data-[state=target]:shadow-[inset_0_0_0_2px_var(--key-target-ring),0_0_12px_color-mix(in_srgb,var(--key-target-ring)_45%,transparent)] data-[state=preview]:bg-(--key-preview) data-[state=preview]:text-(--key-preview-ink) data-[state=held]:bg-(--key-held) data-[state=held]:text-(--key-held-ink) data-[state=correct]:bg-(--key-correct) data-[state=correct]:text-(--key-correct-ink) data-[state=wrong]:bg-(--key-wrong) data-[state=wrong]:text-(--key-wrong-ink) data-[state]:bg-none ${
+										className={`absolute flex touch-pan-x flex-col items-center justify-end rounded-b-md border p-0 font-mono text-[clamp(.61rem,1vw,.78rem)] select-none transition-[background,box-shadow,opacity] duration-150 [-webkit-touch-callout:none] focus-visible:z-[3] data-[outside=true]:opacity-45 motion-reduce:transition-none data-[state=target]:bg-(--key-target) data-[state=target]:text-(--key-target-ink) data-[state=target]:shadow-[inset_0_0_0_2px_var(--key-target-ring),0_0_12px_color-mix(in_srgb,var(--key-target-ring)_45%,transparent)] data-[state=preview]:bg-(--key-preview) data-[state=preview]:text-(--key-preview-ink) data-[state=held]:bg-(--key-held) data-[state=held]:text-(--key-held-ink) data-[state=correct]:bg-(--key-correct) data-[state=correct]:text-(--key-correct-ink) data-[state=wrong]:bg-(--key-wrong) data-[state=wrong]:text-(--key-wrong-ink) data-[state]:bg-none ${
 											black
 												? "z-[1] left-[calc((var(--position)-.305)*var(--white))] h-[63%] w-[calc(var(--white)*.61)] border-(--key-black-edge) bg-linear-to-b from-(--key-black-from) to-(--key-black-to) text-(--key-black-ink) shadow-[inset_0_-6px_var(--key-black-edge),0_3px_4px_#0005]"
 												: "left-[calc(var(--position)*var(--white))] h-full w-(--white) border-(--key-white-edge) bg-linear-to-b from-(--key-white-from) to-(--key-white-to) text-(--key-white-ink) shadow-[inset_0_-4px_var(--key-white-shadow)]"

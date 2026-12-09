@@ -6,6 +6,7 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Shortcut, ShortcutProvider } from "../components/ui/shortcut";
 import { AppMenu } from "../components/app-menu";
+import { InstallDialog } from "../components/install-dialog";
 import { MidiStatus } from "../components/midi-status";
 import { PreferencesDialog } from "../components/preferences-dialog";
 import { SessionDrawer, type SessionTab } from "../components/session-drawer";
@@ -42,6 +43,8 @@ import { useLickPreview, usePracticeAudio } from "../practice/use-practice-audio
 import { nextRoot, rootsInCycle, usePreferences } from "../practice/use-preferences";
 import { queueLimit, usePracticeQueue } from "../practice/use-practice-queue";
 import { useWakeLock } from "../practice/use-wake-lock";
+import { applyTheme, themeStorageKey } from "../pwa/theme";
+import { usePwa } from "../pwa/use-pwa";
 
 export const Route = createFileRoute("/")({ component: PianoPractice });
 const authClient = createAuthClient();
@@ -67,10 +70,12 @@ function PianoPractice() {
 	const [sessionTab, setSessionTab] = useState<SessionTab>("history");
 	const [showHelp, setShowHelp] = useState(false);
 	const [showPreferences, setShowPreferences] = useState(false);
+	const [showInstallHelp, setShowInstallHelp] = useState(false);
 	const [notice, setNotice] = useState("");
 	const [cancelledRun, setCancelledRun] = useState<string | null>(null);
 	const [seconds, setSeconds] = useState(countdownSeconds);
 	const [light, setLight] = useState(false);
+	const pwa = usePwa();
 	const queue = usePracticeQueue();
 	const lickPreview = useLickPreview();
 	const monitor = useMonitor(prefs.monitor);
@@ -80,8 +85,10 @@ function PianoPractice() {
 	);
 
 	useEffect(() => {
+		const isLight = document.documentElement.dataset.theme === "light";
 		// oxlint-disable-next-line react/set-state-in-effect -- Read the theme set by the pre-hydration script.
-		setLight(document.documentElement.dataset.theme === "light");
+		setLight(isLight);
+		applyTheme(isLight ? "light" : "dark");
 	}, []);
 
 	useEffect(() => {
@@ -186,7 +193,7 @@ function PianoPractice() {
 		queue.position !== null && nextPosition === null && practice.phase === "complete";
 	const scalePreview =
 		showScale && settings.mode === "scale" && practice.phase === "idle" && !practice.pending;
-	const anyDialogOpen = showHelp || sessionOpen || showPreferences;
+	const anyDialogOpen = showHelp || sessionOpen || showPreferences || showInstallHelp;
 
 	function startExercise(next = settings) {
 		lickPreview.stop();
@@ -415,10 +422,11 @@ function PianoPractice() {
 	}
 
 	function changeTheme() {
+		const next = light ? "dark" : "light";
 		setLight(!light);
-		document.documentElement.dataset.theme = light ? "dark" : "light";
+		applyTheme(next);
 		try {
-			localStorage.setItem("piano-theme", light ? "dark" : "light");
+			localStorage.setItem(themeStorageKey, next);
 		} catch {
 			/* Session theme still applies. */
 		}
@@ -628,10 +636,10 @@ function PianoPractice() {
 				onValueChange={(value) => update({ mode: value as Mode })}
 				className="min-h-dvh gap-0"
 			>
-				<header className="border-b border-border">
+				<header className="border-b border-border pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
 					<div className="mx-auto grid max-w-[1490px] grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 px-6 py-3 [grid-template-areas:'brand_tools'_'modes_modes'] max-sm:px-3 lg:grid-cols-[1fr_auto_1fr] lg:[grid-template-areas:'brand_modes_tools']">
 						<div className="flex items-center gap-2.5 [grid-area:brand]">
-							<img src="/logo.png" alt="" width={32} height={32} className="rounded-lg" />
+							<img src="/icon-192.png" alt="" width={32} height={32} className="rounded-lg" />
 							<h1 className="font-semibold tracking-tight max-sm:sr-only">Piano Practice</h1>
 						</div>
 						<TabsList
@@ -703,6 +711,13 @@ function PianoPractice() {
 								toggleTheme={changeTheme}
 								showShortcuts={() => setShowHelp(true)}
 								showPreferences={() => setShowPreferences(true)}
+								installApp={
+									pwa.installMode === "prompt"
+										? () => void pwa.install()
+										: pwa.installMode === "ios"
+											? () => setShowInstallHelp(true)
+											: undefined
+								}
 								user={history.history?.user}
 								canSignIn={Boolean(history.history?.authProviderId)}
 								signIn={() => void signIn()}
@@ -711,7 +726,7 @@ function PianoPractice() {
 						</div>
 					</div>
 				</header>
-				<main className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col justify-center px-6 pt-6 pb-10 max-sm:px-3 max-sm:pt-4 max-sm:pb-5">
+				<main className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col justify-center pt-6 pr-[max(1.5rem,env(safe-area-inset-right))] pb-10 pl-[max(1.5rem,env(safe-area-inset-left))] max-sm:pt-4 max-sm:pr-[max(0.75rem,env(safe-area-inset-right))] max-sm:pb-5 max-sm:pl-[max(0.75rem,env(safe-area-inset-left))]">
 					<TabsContent value={settings.mode} className="flex flex-none flex-col gap-6 max-sm:gap-4">
 						<Setup
 							settings={settings}
@@ -834,6 +849,7 @@ function PianoPractice() {
 				}
 			/>
 			<ShortcutsDialog open={showHelp} onOpenChange={setShowHelp} />
+			<InstallDialog open={showInstallHelp} onOpenChange={setShowInstallHelp} />
 			<PreferencesDialog
 				open={showPreferences}
 				onOpenChange={setShowPreferences}

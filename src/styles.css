@@ -42,7 +42,7 @@
   --color-brand-soft: var(--indigo-wash);
   --color-success: var(--correct);
   --color-warning: var(--timing);
-  --ease-ui: var(--ease-out);
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root {
@@ -63,10 +63,9 @@
   --indigo-wash: rgb(99 102 241 / 0.14);
   /* Toned semantic colors seated inside graphite. */
   --correct: #4cc38a;
-  --wrong: #e5484d;
+  --wrong: #ec5d61;
   --timing: #e5a84b;
   --radius: 0.5rem;
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Physical piano keybed: natural warm ivory & matte ebony across both themes. */
   --keybed-bg: #0f0f10;
@@ -83,8 +82,8 @@
   --key-target: #cfccff;
   --key-target-ink: #1e1966;
   --key-target-ring: #4f46e5;
-  --key-preview: #e3e2f5;
-  --key-preview-ink: #2b275c;
+  --key-preview: #cbc6f6;
+  --key-preview-ink: #241f5c;
   --key-held: #4f46e5;
   --key-held-ink: #ffffff;
   --key-correct: #9ce6c2;

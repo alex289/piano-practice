@@ -129,7 +129,7 @@ export function Setup({
 							key={root}
 							value={String(root)}
 							size="sm"
-							className="h-full min-w-8 rounded-md px-1 font-mono text-xs font-normal text-muted-foreground tabular-nums aria-pressed:bg-primary aria-pressed:font-medium aria-pressed:text-primary-foreground max-sm:min-w-0"
+							className="h-full min-w-8 rounded-md border-0 px-1 font-mono text-xs font-normal text-muted-foreground tabular-nums aria-pressed:bg-primary aria-pressed:font-medium aria-pressed:text-primary-foreground dark:aria-pressed:shadow-none max-sm:min-w-0"
 						>
 							{rootName(settings, root)}
 						</ToggleGroupItem>

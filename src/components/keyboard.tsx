@@ -138,7 +138,7 @@ export function Keyboard(props: Props) {
 								label="Follow the target chord’s register"
 								trigger={
 									<Toggle
-										className="h-8 gap-2 px-3 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+										className="h-8 gap-2 px-3 text-muted-foreground"
 										pressed={props.following}
 										onPressedChange={props.toggleFollow}
 									>
@@ -152,7 +152,7 @@ export function Keyboard(props: Props) {
 							keys="Shift+H"
 							trigger={
 								<Toggle
-									className="h-8 gap-2 px-3 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+									className="h-8 gap-2 px-3 text-muted-foreground"
 									pressed={props.hints}
 									onPressedChange={props.toggleHints}
 								>
@@ -161,7 +161,7 @@ export function Keyboard(props: Props) {
 							}
 						/>
 						<Toggle
-							className="h-8 gap-2 px-3 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+							className="h-8 gap-2 px-3 text-muted-foreground"
 							pressed={props.sound}
 							onPressedChange={props.toggleSound}
 						>
@@ -172,11 +172,11 @@ export function Keyboard(props: Props) {
 							label="Show all 88 keys"
 							trigger={
 								<Toggle
-									className="h-8 gap-2 px-3 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+									className="h-8 gap-2 px-3 text-muted-foreground max-sm:px-2"
 									pressed={props.full}
 									onPressedChange={props.toggleFull}
 								>
-									<Maximize2 /> 88 keys
+									<Maximize2 /> <span className="max-sm:sr-only">88 keys</span>
 								</Toggle>
 							}
 						/>
@@ -230,11 +230,11 @@ export function Keyboard(props: Props) {
 							<ChevronRight className="size-3" aria-hidden="true" />
 						</span>
 					)}
-					<div className="relative overflow-x-auto rounded-lg [scrollbar-width:thin] before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-[2] before:h-0.5 before:bg-(--keybed-felt)">
+					<div className="overflow-x-auto rounded-lg [scrollbar-width:thin]">
 						<div
 							role="group"
 							aria-label={`Piano keys ${noteName(low, props.names)} to ${noteName(high, props.names)}`}
-							className="relative h-[clamp(128px,15vw,192px)] min-w-[672px] touch-pan-x [--white:calc(100%/var(--white-keys))] data-[full=true]:min-w-[1312px] max-sm:h-[152px] max-sm:min-w-[560px]"
+							className="relative h-[clamp(128px,15vw,192px)] min-w-[672px] touch-pan-x [--white:calc(100%/var(--white-keys))] before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-[2] before:h-0.5 before:bg-(--keybed-felt) data-[full=true]:min-w-[1312px] max-sm:h-[152px] max-sm:min-w-[560px]"
 							data-full={props.full}
 							style={{ "--white-keys": layout.whiteKeys } as CSSProperties}
 						>
@@ -270,7 +270,7 @@ export function Keyboard(props: Props) {
 										type="button"
 										data-note={note}
 										tabIndex={note === tabStop ? 0 : -1}
-										className={`absolute flex touch-pan-x flex-col items-center justify-end rounded-b-md border p-0 font-mono text-[clamp(0.6875rem,0.9vw,0.75rem)] transition-[background-color,box-shadow,opacity,transform] duration-150 ease-ui focus-visible:z-[3] data-[outside=true]:opacity-40 motion-reduce:transition-none data-[state=target]:bg-(--key-target) data-[state=target]:text-(--key-target-ink) data-[state=target]:shadow-[inset_0_0_0_2px_var(--key-target-ring)] data-[state=preview]:bg-(--key-preview) data-[state=preview]:text-(--key-preview-ink) data-[state=held]:translate-y-px data-[state=held]:bg-(--key-held) data-[state=held]:text-(--key-held-ink) data-[state=correct]:bg-(--key-correct) data-[state=correct]:text-(--key-correct-ink) data-[state=wrong]:bg-(--key-wrong) data-[state=wrong]:text-(--key-wrong-ink) data-[state]:bg-none ${
+										className={`absolute flex touch-pan-x flex-col items-center justify-end rounded-b-md border p-0 font-mono text-[clamp(0.6875rem,0.9vw,0.75rem)] transition-[background-color,box-shadow,opacity,transform] duration-150 ease-ui focus-visible:z-[3] data-[outside=true]:opacity-40 motion-reduce:transition-none data-[state=target]:bg-(--key-target) data-[state=target]:text-(--key-target-ink) data-[state=target]:shadow-[inset_0_0_0_2px_var(--key-target-ring)] data-[state=preview]:bg-(--key-preview) data-[state=preview]:text-(--key-preview-ink) data-[state=preview]:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--key-target-ring)_45%,transparent)] data-[state=held]:translate-y-px data-[state=held]:bg-(--key-held) data-[state=held]:text-(--key-held-ink) data-[state=correct]:bg-(--key-correct) data-[state=correct]:text-(--key-correct-ink) data-[state=wrong]:bg-(--key-wrong) data-[state=wrong]:text-(--key-wrong-ink) data-[state]:bg-none ${
 											black
 												? "z-[1] left-[calc((var(--position)-.305)*var(--white))] h-[62%] w-[calc(var(--white)*.61)] border-(--key-black-edge) bg-linear-to-b from-(--key-black-from) to-(--key-black-to) text-(--key-black-ink) shadow-[inset_0_-5px_0_var(--key-black-edge),0_2px_3px_rgb(0_0_0/0.35)]"
 												: "left-[calc(var(--position)*var(--white))] h-full w-(--white) border-(--key-white-edge) bg-linear-to-b from-(--key-white-from) to-(--key-white-to) text-(--key-white-ink) shadow-[inset_0_-3px_0_var(--key-white-shadow)]"

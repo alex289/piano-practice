@@ -248,7 +248,7 @@ export function PracticeStage({
 							trigger={
 								<Toggle
 									size="lg"
-									className="text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+									className="text-muted-foreground"
 									pressed={scalePreview}
 									onPressedChange={toggleScalePreview}
 								>
@@ -266,7 +266,7 @@ export function PracticeStage({
 									<Toggle
 										size="lg"
 										aria-label="Loop the preview"
-										className="text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+										className="text-muted-foreground"
 										pressed={loopPreview}
 										onPressedChange={toggleLoopPreview}
 									>
@@ -280,7 +280,7 @@ export function PracticeStage({
 								trigger={
 									<Toggle
 										size="lg"
-										className="text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+										className="text-muted-foreground"
 										pressed={listening}
 										onPressedChange={listen}
 									>
@@ -333,10 +333,7 @@ export function PracticeStage({
 					/>
 				</div>
 			</div>
-			<div
-				className="relative flex min-h-[208px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 text-center shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-[border-color,background-color] duration-200 ease-ui dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] max-sm:min-h-[160px] max-sm:px-4 max-sm:py-6"
-				data-summary={phase === "complete"}
-			>
+			<div className="relative flex min-h-[208px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 text-center shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-[border-color,background-color] duration-200 ease-ui dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] max-sm:min-h-[160px] max-sm:px-4 max-sm:py-6">
 				{phase === "complete" ? (
 					<>
 						<span className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground">

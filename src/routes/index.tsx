@@ -680,7 +680,9 @@ function PianoPractice() {
 										aria-label={
 											needsAttention
 												? "Practice history and queue (needs attention)"
-												: "Practice history and queue"
+												: queue.items.length > 0
+													? `Practice history and queue (${queue.items.length} queued)`
+													: "Practice history and queue"
 										}
 										onClick={() => setSessionOpen(true)}
 									>

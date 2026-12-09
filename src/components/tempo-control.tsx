@@ -42,7 +42,7 @@ export function TempoControl({
 					keys="M"
 					trigger={
 						<Toggle
-							className="size-8 rounded-md text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground data-[error=true]:text-warning"
+							className="size-8 rounded-md border-0 text-muted-foreground data-[error=true]:text-warning"
 							data-error={error}
 							aria-label={running ? "Stop metronome" : "Start metronome"}
 							pressed={running}

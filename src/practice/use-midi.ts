@@ -136,6 +136,10 @@ export function useMidi(receive: (event: MidiEvent) => void, release: () => void
 		// Reconnect without a click when the browser already granted MIDI access.
 		let cancelled = false;
 		void (async () => {
+			if (!navigator.requestMIDIAccess) {
+				setStatus("unsupported");
+				return;
+			}
 			try {
 				const permission = await navigator.permissions?.query({
 					name: "midi" as PermissionName,

@@ -16,6 +16,15 @@ On a Yamaha P-115, connect the **USB TO HOST** port to the computer running Chro
 
 Open **Preferences** from the menu or with **,**. Settings are saved in this browser. They include your keyboard size (88, 76, 61, or 49 keys), playing a note to start, sounding a silent MIDI controller through the app, the key order for **Next key**, repeating automatically after results, a tempo ladder that raises the BPM after a timed run at 90% or better, keeping the screen awake, sound levels, and turning off single-key shortcuts or the computer-key piano.
 
+### Install as an app (PWA)
+
+When served over HTTPS (or `localhost`), Piano Practice can be installed on your phone or desktop as a standalone web app:
+
+- **Android and desktop Chromium**: choose **Install app** from the settings menu (or the browser's install prompt).
+- **iPhone and iPad**: open **Share → Add to Home Screen** (also listed under **Install app** in the settings menu).
+
+The app shell and assets are cached by a service worker so you can open the installed app and practice offline. Signed-in attempts completed offline stay queued in the browser and sync when the connection returns.
+
 ### How playing is graded
 
 - Each note counts as correct or as a mistake. Accuracy is correct notes divided by everything you played.

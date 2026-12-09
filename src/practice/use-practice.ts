@@ -277,6 +277,7 @@ export function usePractice({
 			setSelected((previous) =>
 				previous.includes(note) ? previous.filter((x) => x !== note) : [...previous, note],
 			),
+		clearSelected: () => setSelected([]),
 		checkSelected: () => {
 			const run = active.current;
 			if (run) {

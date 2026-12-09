@@ -25,7 +25,10 @@ export function SessionDrawer({
 }) {
 	return (
 		<Sheet open={open} onOpenChange={onOpenChange}>
-			<SheetContent side="right" className="w-[min(24rem,calc(100vw-2.5rem))] gap-0 sm:max-w-sm">
+			<SheetContent
+				side="right"
+				className="w-[min(24rem,calc(100vw-2.5rem))] gap-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] sm:max-w-sm"
+			>
 				<Tabs
 					value={tab}
 					onValueChange={(value) => onTabChange(value as SessionTab)}
@@ -47,7 +50,7 @@ export function SessionDrawer({
 							</TabsTrigger>
 						</TabsList>
 					</SheetHeader>
-					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
+					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
 						<TabsContent value="history">{history}</TabsContent>
 						<TabsContent value="queue">{queue}</TabsContent>
 					</div>

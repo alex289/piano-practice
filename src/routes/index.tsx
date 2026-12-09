@@ -5,6 +5,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react
 import { Button } from "../components/ui/button";
 import { Shortcut, ShortcutProvider } from "../components/ui/shortcut";
 import { AppMenu } from "../components/app-menu";
+import { InstallDialog } from "../components/install-dialog";
 import { MidiStatus } from "../components/midi-status";
 import { PreferencesDialog } from "../components/preferences-dialog";
 import { SessionDrawer, type SessionTab } from "../components/session-drawer";
@@ -14,7 +15,7 @@ import { PracticeQueue } from "../components/practice-queue";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { HistoryPanel } from "../components/history";
 import { Keyboard, computerKeys, maxOctave } from "../components/keyboard";
-import { Setup } from "../components/setup";
+import { Setup, SetupSheet } from "../components/setup";
 import { PracticeStage, type Countdown } from "../components/stage";
 import { audioContext, playNote } from "../practice/audio";
 import { swingFor, type Backing } from "../practice/backing";
@@ -41,6 +42,8 @@ import { useLickPreview, usePracticeAudio } from "../practice/use-practice-audio
 import { nextRoot, rootsInCycle, usePreferences } from "../practice/use-preferences";
 import { queueLimit, usePracticeQueue } from "../practice/use-practice-queue";
 import { useWakeLock } from "../practice/use-wake-lock";
+import { applyTheme, themeStorageKey } from "../pwa/theme";
+import { usePwa } from "../pwa/use-pwa";
 
 export const Route = createFileRoute("/")({ component: PianoPractice });
 const authClient = createAuthClient();
@@ -64,12 +67,15 @@ function PianoPractice() {
 	const [backingError, setBackingError] = useState("");
 	const [sessionOpen, setSessionOpen] = useState(false);
 	const [sessionTab, setSessionTab] = useState<SessionTab>("history");
+	const [setupOpen, setSetupOpen] = useState(false);
 	const [showHelp, setShowHelp] = useState(false);
 	const [showPreferences, setShowPreferences] = useState(false);
+	const [showInstallHelp, setShowInstallHelp] = useState(false);
 	const [notice, setNotice] = useState("");
 	const [cancelledRun, setCancelledRun] = useState<string | null>(null);
 	const [seconds, setSeconds] = useState(countdownSeconds);
 	const [light, setLight] = useState(false);
+	const pwa = usePwa();
 	const queue = usePracticeQueue();
 	const lickPreview = useLickPreview();
 	const monitor = useMonitor(prefs.monitor);
@@ -79,9 +85,28 @@ function PianoPractice() {
 	);
 
 	useEffect(() => {
+		const isLight = document.documentElement.dataset.theme === "light";
 		// oxlint-disable-next-line react/set-state-in-effect -- Read the theme set by the pre-hydration script.
-		setLight(document.documentElement.dataset.theme === "light");
+		setLight(isLight);
+		applyTheme(isLight ? "light" : "dark");
 	}, []);
+
+	useEffect(() => {
+		if (!setupOpen || typeof window.matchMedia !== "function") {
+			return;
+		}
+		const media = window.matchMedia(
+			"(max-width: 639px), (max-height: 520px) and (max-width: 1024px)",
+		);
+		const sync = () => {
+			if (!media.matches) {
+				setSetupOpen(false);
+			}
+		};
+		sync();
+		media.addEventListener("change", sync);
+		return () => media.removeEventListener("change", sync);
+	}, [setupOpen]);
 
 	useEffect(() => {
 		if (!notice) {
@@ -185,7 +210,7 @@ function PianoPractice() {
 		queue.position !== null && nextPosition === null && practice.phase === "complete";
 	const scalePreview =
 		showScale && settings.mode === "scale" && practice.phase === "idle" && !practice.pending;
-	const anyDialogOpen = showHelp || sessionOpen || showPreferences;
+	const anyDialogOpen = showHelp || sessionOpen || showPreferences || showInstallHelp || setupOpen;
 
 	function startExercise(next = settings) {
 		lickPreview.stop();
@@ -414,10 +439,11 @@ function PianoPractice() {
 	}
 
 	function changeTheme() {
+		const next = light ? "dark" : "light";
 		setLight(!light);
-		document.documentElement.dataset.theme = light ? "dark" : "light";
+		applyTheme(next);
 		try {
-			localStorage.setItem("piano-theme", light ? "dark" : "light");
+			localStorage.setItem(themeStorageKey, next);
 		} catch {
 			/* Session theme still applies. */
 		}
@@ -609,6 +635,32 @@ function PianoPractice() {
 			preview = exercise.notes.slice(lickPreview.noteIndex, lickPreview.noteIndex + 1);
 		}
 	}
+	const frameNotes = useMemo(() => {
+		if (scalePreview && exercise.kind === "notes") {
+			return exercise.notes;
+		}
+		if (exercise.kind === "chords") {
+			return (currentChord ?? exercise.steps[0])?.notes ?? [];
+		}
+		if (exercise.kind === "notes" && exercise.notes.length > 0) {
+			const lowNote = Math.min(...exercise.notes);
+			const highNote = Math.max(...exercise.notes);
+			if (highNote - lowNote <= 14) {
+				return exercise.notes;
+			}
+			const index = listening && lickPreview.noteIndex >= 0 ? lickPreview.noteIndex : step;
+			return exercise.notes.slice(index, Math.min(exercise.notes.length, index + 3));
+		}
+		return [];
+	}, [scalePreview, exercise, currentChord, listening, lickPreview.noteIndex, step]);
+	const chordSelection =
+		exercise.kind === "chords" && active && practice.selected.length > 0
+			? {
+					notes: practice.selected,
+					onCheck: practice.checkSelected,
+					onClear: practice.clearSelected,
+				}
+			: null;
 	const fingering =
 		prefs.fingering !== "Off" && exercise.kind === "notes"
 			? fingeringFor(
@@ -627,14 +679,20 @@ function PianoPractice() {
 				onValueChange={(value) => update({ mode: value as Mode })}
 				className="min-h-dvh gap-0"
 			>
-				<header className="border-b border-border">
-					<div className="mx-auto grid max-w-[1440px] grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 px-6 py-3 [grid-template-areas:'brand_tools'_'modes_modes'] max-sm:px-4 lg:grid-cols-[1fr_auto_1fr] lg:[grid-template-areas:'brand_modes_tools']">
+				<header className="border-b border-border pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+					<div className="mx-auto grid max-w-[1440px] grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 px-6 py-3 [grid-template-areas:'brand_tools'_'modes_modes'] max-sm:gap-y-2 max-sm:px-3 max-sm:py-2 md:grid-cols-[auto_1fr_auto] md:[grid-template-areas:'brand_modes_tools'] lg:grid-cols-[1fr_auto_1fr] landscape-compact:py-1">
 						<div className="flex items-center gap-3 [grid-area:brand]">
-							<img src="/logo.png" alt="" width={32} height={32} className="rounded-lg" />
-							<h1 className="text-base leading-none font-medium max-sm:sr-only">Piano Practice</h1>
+							<img
+								src="/icon-192.png"
+								alt=""
+								width={32}
+								height={32}
+								className="rounded-lg max-sm:size-7"
+							/>
+							<h1 className="text-base leading-none font-medium max-lg:sr-only">Piano Practice</h1>
 						</div>
 						<TabsList
-							className="w-full [grid-area:modes] lg:w-[416px] max-sm:[&_svg]:hidden"
+							className="w-full [grid-area:modes] compact:h-9 md:mx-auto md:max-w-[384px] lg:w-[416px] lg:max-w-none max-sm:[&_svg]:hidden"
 							aria-label="Exercise modes"
 						>
 							{modes.map(({ id, label, icon: Icon }, index) => (
@@ -704,6 +762,13 @@ function PianoPractice() {
 								toggleTheme={changeTheme}
 								showShortcuts={() => setShowHelp(true)}
 								showPreferences={() => setShowPreferences(true)}
+								installApp={
+									pwa.installMode === "prompt"
+										? () => void pwa.install()
+										: pwa.installMode === "ios"
+											? () => setShowInstallHelp(true)
+											: undefined
+								}
 								user={history.history?.user}
 								canSignIn={Boolean(history.history?.authProviderId)}
 								signIn={() => void signIn()}
@@ -712,9 +777,12 @@ function PianoPractice() {
 						</div>
 					</div>
 				</header>
-				<main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col justify-center px-6 py-8 max-sm:px-4 max-sm:py-4">
-					<TabsContent value={settings.mode} className="flex flex-none flex-col gap-4 max-sm:gap-4">
-						<div className="flex flex-col gap-2">
+				<main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col justify-center pt-8 pr-[max(1.5rem,env(safe-area-inset-right))] pb-8 pl-[max(1.5rem,env(safe-area-inset-left))] compact:justify-start compact:pt-2 compact:pr-[max(0.75rem,env(safe-area-inset-right))] compact:pb-2 compact:pl-[max(0.75rem,env(safe-area-inset-left))] landscape-compact:pt-1 landscape-compact:pb-1">
+					<TabsContent
+						value={settings.mode}
+						className="flex flex-none flex-col gap-4 compact:gap-2 landscape-compact:gap-1"
+					>
+						<div className="flex flex-col gap-2 compact:contents">
 							<Setup
 								settings={settings}
 								maxOctaves={maxOctaves}
@@ -724,7 +792,11 @@ function PianoPractice() {
 								queueLocked={queueRunning || queue.items.length >= queueLimit}
 								allKeysLocked={queueRunning || queue.items.length + 12 > queueLimit}
 							/>
-							<p className="min-h-5 text-center text-xs text-muted-foreground" role="status">
+							<p
+								className="min-h-5 text-center text-xs text-muted-foreground compact:min-h-0 compact:data-[empty=true]:sr-only"
+								data-empty={!notice}
+								role="status"
+							>
 								{notice}
 							</p>
 						</div>
@@ -756,6 +828,7 @@ function PianoPractice() {
 							start={() => startExercise()}
 							restart={again}
 							stop={() => practice.stop()}
+							openSetup={() => setSetupOpen(true)}
 							queue={
 								queue.position !== null
 									? {
@@ -775,6 +848,7 @@ function PianoPractice() {
 					shift={shift}
 					target={targets}
 					preview={preview}
+					frame={frameNotes}
 					following={followDrill ? manualOctave === null : null}
 					toggleFollow={() => setManualOctave(manualOctave === null ? octave : null)}
 					pressed={practice.pressed}
@@ -789,10 +863,23 @@ function PianoPractice() {
 					names={names}
 					range={range}
 					computerKeysEnabled={prefs.computerKeys}
+					chordSelection={chordSelection}
 					onNote={screenNote}
 					onRelease={practice.noteOff}
 				/>
 			</Tabs>
+			<SetupSheet
+				open={setupOpen}
+				onOpenChange={setSetupOpen}
+				onStart={() => startExercise()}
+				settings={settings}
+				maxOctaves={maxOctaves}
+				change={update}
+				addToQueue={addToQueue}
+				addAllKeys={addAllKeys}
+				queueLocked={queueRunning || queue.items.length >= queueLimit}
+				allKeysLocked={queueRunning || queue.items.length + 12 > queueLimit}
+			/>
 			<SessionDrawer
 				open={sessionOpen}
 				onOpenChange={setSessionOpen}
@@ -837,6 +924,7 @@ function PianoPractice() {
 				}
 			/>
 			<ShortcutsDialog open={showHelp} onOpenChange={setShowHelp} />
+			<InstallDialog open={showInstallHelp} onOpenChange={setShowInstallHelp} />
 			<PreferencesDialog
 				open={showPreferences}
 				onOpenChange={setShowPreferences}

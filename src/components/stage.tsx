@@ -9,6 +9,7 @@ import {
 	Repeat,
 	RotateCcw,
 	SkipForward,
+	SlidersHorizontal,
 	Square,
 	X,
 } from "lucide-react";
@@ -30,6 +31,7 @@ import {
 } from "../practice/exercises";
 import type { usePractice } from "../practice/use-practice";
 import { elapsed } from "./history";
+import { setupSummary } from "./setup";
 import { Button } from "./ui/button";
 import { Kbd } from "./ui/kbd";
 import { Shortcut } from "./ui/shortcut";
@@ -75,6 +77,7 @@ export function PracticeStage({
 	start,
 	restart,
 	stop,
+	openSetup,
 	queue,
 }: {
 	settings: Settings;
@@ -99,6 +102,7 @@ export function PracticeStage({
 	/** Restarts the active run, or recalibrates during calibration. */
 	restart: () => void;
 	stop: () => void;
+	openSetup: () => void;
 	queue: {
 		position: number;
 		total: number;
@@ -107,7 +111,7 @@ export function PracticeStage({
 		finished: boolean;
 	} | null;
 }) {
-	const { view, phase, feedback, checkSelected, selected } = practice;
+	const { view, phase, feedback } = practice;
 	const active = phase === "active";
 	const now = useNow(active);
 	const clock = active ? now : 0;
@@ -199,48 +203,70 @@ export function PracticeStage({
 						? "Lick preview"
 						: "Next note";
 	return (
-		<div className="flex flex-col gap-4">
-			<div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-				<div className="min-w-0">
-					<div className="flex flex-wrap items-center gap-3">
-						<h2 className="text-xl leading-tight font-medium">
-							{practice.calibrating ? "Timing calibration" : titleFor(settings)}
-						</h2>
-						{queue && (
-							<span className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card pr-1 pl-2 font-mono text-xs text-secondary-foreground tabular-nums">
-								<span>
-									Queue {queue.position + 1}/{queue.total}
-								</span>
-								{queue.skip && (
+		<div className="flex flex-col gap-4 compact:gap-2 landscape-compact:gap-1">
+			<div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 compact:items-center compact:gap-y-2 landscape-compact:flex-nowrap">
+				<div className="relative min-w-0 compact:flex compact:w-full compact:items-center compact:justify-between compact:gap-2 compact:rounded-xl compact:border compact:border-border compact:bg-card compact:px-3 compact:py-2 landscape-compact:w-auto landscape-compact:flex-1 landscape-compact:py-1">
+					<div className="min-w-0 flex-1">
+						<div className="flex flex-wrap items-center gap-3 compact:gap-2">
+							<h2 className="truncate text-xl leading-tight font-medium compact:text-base">
+								{practice.calibrating ? "Timing calibration" : titleFor(settings)}
+							</h2>
+							{queue && (
+								<span className="relative z-10 inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card pr-1 pl-2 font-mono text-xs text-secondary-foreground tabular-nums">
+									<span>
+										Queue {queue.position + 1}/{queue.total}
+									</span>
+									{queue.skip && (
+										<Button
+											size="icon-xs"
+											variant="ghost"
+											className="size-5 rounded-[4px] text-muted-foreground hover:bg-muted hover:text-foreground"
+											aria-label="Skip to the next exercise"
+											title="Skip to the next exercise"
+											onClick={queue.skip}
+										>
+											<SkipForward />
+										</Button>
+									)}
 									<Button
 										size="icon-xs"
 										variant="ghost"
 										className="size-5 rounded-[4px] text-muted-foreground hover:bg-muted hover:text-foreground"
-										aria-label="Skip to the next exercise"
-										title="Skip to the next exercise"
-										onClick={queue.skip}
+										aria-label="End queue"
+										title="End queue"
+										onClick={queue.end}
 									>
-										<SkipForward />
+										<X />
 									</Button>
-								)}
-								<Button
-									size="icon-xs"
-									variant="ghost"
-									className="size-5 rounded-[4px] text-muted-foreground hover:bg-muted hover:text-foreground"
-									aria-label="End queue"
-									title="End queue"
-									onClick={queue.end}
-								>
-									<X />
-								</Button>
-							</span>
+								</span>
+							)}
+						</div>
+						{(settings.mode === "lick" || settings.timed) && !practice.calibrating && (
+							<p className="mt-1 text-sm text-secondary-foreground compact:hidden">
+								{detailFor(settings)}
+							</p>
+						)}
+						{!practice.calibrating && (
+							<p className="mt-0.5 hidden truncate text-xs text-muted-foreground compact:block">
+								{setupSummary(settings)}
+							</p>
 						)}
 					</div>
-					{(settings.mode === "lick" || settings.timed) && !practice.calibrating && (
-						<p className="mt-1 text-sm text-secondary-foreground">{detailFor(settings)}</p>
+					{!practice.calibrating && (
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							className="hidden shrink-0 gap-2 px-2 text-muted-foreground after:absolute after:inset-0 compact:inline-flex"
+							onClick={openSetup}
+							aria-label="Exercise setup"
+						>
+							<SlidersHorizontal />
+							<span>Setup</span>
+						</Button>
 					)}
 				</div>
-				<div className="flex items-center gap-2 max-sm:w-full">
+				<div className="flex items-center gap-2 max-sm:w-full landscape-compact:shrink-0">
 					{settings.mode === "scale" && phase === "idle" && !practice.pending && (
 						<Shortcut
 							label={scalePreview ? "Hide the whole-scale preview" : "Preview the whole scale"}
@@ -322,8 +348,8 @@ export function PracticeStage({
 								<Kbd
 									className={
 										active
-											? "ml-1 max-sm:hidden"
-											: "ml-1 border-white/20 bg-white/15 text-primary-foreground max-sm:hidden"
+											? "ml-1 compact:hidden"
+											: "ml-1 border-white/20 bg-white/15 text-primary-foreground compact:hidden"
 									}
 								>
 									Space
@@ -333,28 +359,28 @@ export function PracticeStage({
 					/>
 				</div>
 			</div>
-			<div className="relative flex min-h-[208px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 text-center shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-[border-color,background-color] duration-200 ease-ui dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] max-sm:min-h-[160px] max-sm:px-4 max-sm:py-6">
+			<div className="relative flex min-h-[208px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 text-center shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-[border-color,background-color] duration-200 ease-ui dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] compact:min-h-[104px] compact:rounded-xl compact:px-3 compact:py-3 landscape-compact:min-h-0 landscape-compact:flex-row landscape-compact:flex-wrap landscape-compact:gap-x-3 landscape-compact:gap-y-1 landscape-compact:py-1.5">
 				{phase === "complete" ? (
 					<>
-						<span className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground">
+						<span className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground landscape-compact:sr-only">
 							<span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
 							<span>{queue?.finished ? "Queue complete" : "Exercise complete"}</span>
 						</span>
-						<strong className="my-2 font-mono text-[clamp(3rem,6vw,4.5rem)] leading-[1.05] font-medium -tracking-[0.03em] tabular-nums">
+						<strong className="my-2 font-mono text-[clamp(3rem,6vw,4.5rem)] leading-[1.05] font-medium -tracking-[0.03em] tabular-nums compact:my-1 compact:text-4xl landscape-compact:my-0 landscape-compact:text-2xl">
 							{score}%
 						</strong>
-						<p className="text-sm text-secondary-foreground tabular-nums">
+						<p className="text-sm text-secondary-foreground tabular-nums compact:text-xs">
 							{view?.correct} correct · {view?.mistakes}{" "}
 							{view?.mistakes === 1 ? "mistake" : "mistakes"}
 						</p>
 						{view && view.insights.length > 0 && (
-							<ul className="mt-3 grid gap-1 text-sm text-muted-foreground">
+							<ul className="mt-3 grid gap-1 text-sm text-muted-foreground compact:mt-2 compact:text-xs landscape-compact:mt-0 landscape-compact:flex landscape-compact:gap-3">
 								{view.insights.map((tip) => (
 									<li key={tip}>{tip}</li>
 								))}
 							</ul>
 						)}
-						<div className="mt-4 flex flex-wrap justify-center gap-2">
+						<div className="mt-4 flex flex-wrap justify-center gap-2 compact:mt-2 landscape-compact:mt-0">
 							<Shortcut
 								label="Repeat exercise"
 								keys="Enter"
@@ -410,12 +436,12 @@ export function PracticeStage({
 					<>
 						<span className="text-xs font-medium text-muted-foreground">{eyebrow}</span>
 						<strong
-							className="my-2 font-mono text-[clamp(3rem,6vw,4.5rem)] leading-[1.05] font-medium -tracking-[0.03em] tabular-nums data-[compact=true]:font-sans data-[compact=true]:text-[clamp(2rem,4vw,3rem)] data-[compact=true]:-tracking-[0.02em]"
+							className="my-2 font-mono text-[clamp(3rem,6vw,4.5rem)] leading-[1.05] font-medium -tracking-[0.03em] tabular-nums data-[compact=true]:font-sans data-[compact=true]:text-[clamp(2rem,4vw,3rem)] data-[compact=true]:-tracking-[0.02em] compact:my-1 compact:text-4xl compact:data-[compact=true]:text-2xl landscape-compact:my-0 landscape-compact:text-2xl landscape-compact:data-[compact=true]:text-xl"
 							data-compact={target.length > 6}
 						>
 							{target}
 						</strong>
-						<p className="text-sm text-secondary-foreground">
+						<p className="text-sm text-secondary-foreground compact:text-xs">
 							{practice.calibrating
 								? "Tap any key exactly on each click. Your typical offset becomes the timing adjustment."
 								: current
@@ -432,11 +458,6 @@ export function PracticeStage({
 														? "Match the highlighted key"
 														: "Keyboard hints are off"}
 						</p>
-						{chord && phase === "active" && selected.length > 0 && (
-							<Button className="mt-3" size="sm" onClick={checkSelected}>
-								Check chord ({selected.length})
-							</Button>
-						)}
 					</>
 				)}
 			</div>
@@ -444,7 +465,7 @@ export function PracticeStage({
 				<div className="grid gap-1" aria-label="Rhythm pattern">
 					{Array.from({ length: settings.bars }, (_, bar) => (
 						<div
-							className="grid grid-cols-[48px_1fr] items-center text-xs text-muted-foreground"
+							className="grid grid-cols-[48px_1fr] items-center text-xs text-muted-foreground compact:grid-cols-[44px_1fr]"
 							key={bar}
 						>
 							<span className="tabular-nums">Bar {bar + 1}</span>
@@ -453,7 +474,7 @@ export function PracticeStage({
 									const whole = bar * 4 + beatIndex;
 									return (
 										<div
-											className="min-h-10 rounded-lg border border-border bg-card px-2 py-1 font-mono tabular-nums transition-[border-color,background-color] duration-150 ease-ui data-[current=true]:border-primary/50 data-[current=true]:bg-brand-soft"
+											className="min-h-10 rounded-lg border border-border bg-card px-2 py-1 font-mono tabular-nums transition-[border-color,background-color] duration-150 ease-ui data-[current=true]:border-primary/50 data-[current=true]:bg-brand-soft compact:min-h-8"
 											key={whole}
 											data-current={
 												phase === "active" && !countingIn && Math.floor(beatPosition) === whole
@@ -506,7 +527,7 @@ export function PracticeStage({
 				</div>
 			) : (
 				<div
-					className="relative -mx-2 flex min-h-10 items-center justify-center-safe gap-1 overflow-auto px-8 py-1 font-mono tabular-nums [mask-image:linear-gradient(90deg,transparent,#000_2rem,#000_calc(100%-2rem),transparent)] [scrollbar-width:none] data-[wrap=true]:flex-wrap"
+					className="relative -mx-2 flex min-h-10 items-center justify-center-safe gap-1 overflow-auto px-8 py-1 font-mono tabular-nums [mask-image:linear-gradient(90deg,transparent,#000_2rem,#000_calc(100%-2rem),transparent)] [scrollbar-width:none] data-[wrap=true]:flex-wrap compact:min-h-8 compact:px-4 compact:py-0.5 landscape-compact:min-h-7 landscape-compact:py-0"
 					data-wrap={scalePreview}
 					ref={row}
 					aria-label={chord ? "Chord sequence" : "Note sequence"}
@@ -559,9 +580,9 @@ export function PracticeStage({
 					})}
 				</div>
 			)}
-			<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+			<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 compact:gap-x-3 compact:gap-y-1">
 				<div
-					className="flex min-h-6 min-w-0 items-center gap-2 text-sm text-secondary-foreground [&>svg]:size-4 [&>svg]:shrink-0 data-[grade=correct]:text-success data-[grade=wrong]:text-destructive data-[grade=timing]:text-warning"
+					className="flex min-h-6 min-w-0 items-center gap-2 text-sm text-secondary-foreground [&>svg]:size-4 [&>svg]:shrink-0 data-[grade=correct]:text-success data-[grade=wrong]:text-destructive data-[grade=timing]:text-warning compact:min-h-5 compact:text-xs compact:[&>svg]:size-3.5"
 					data-grade={feedback.kind}
 				>
 					{FeedbackIcon && <FeedbackIcon aria-hidden="true" />}
@@ -572,7 +593,7 @@ export function PracticeStage({
 				<div className="sr-only" aria-live="polite" role="status">
 					{announcement}
 				</div>
-				<dl className="flex items-center gap-6 text-xs text-muted-foreground [&_dd]:font-mono [&_dd]:text-sm [&_dd]:font-medium [&_dd]:text-foreground [&_dd]:tabular-nums [&>div]:flex [&>div]:items-baseline [&>div]:gap-2">
+				<dl className="flex items-center gap-6 text-xs text-muted-foreground [&_dd]:font-mono [&_dd]:text-sm [&_dd]:font-medium [&_dd]:text-foreground [&_dd]:tabular-nums [&>div]:flex [&>div]:items-baseline [&>div]:gap-2 compact:w-full compact:justify-between compact:gap-2 compact:text-xs compact:[&_dd]:text-xs compact:[&>div]:gap-1 landscape-compact:w-auto landscape-compact:gap-4">
 					<div>
 						<dt>Progress</dt>
 						<dd>

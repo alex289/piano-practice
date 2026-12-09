@@ -1,4 +1,4 @@
-import { Ellipsis, Keyboard, LogIn, LogOut, Moon, Settings2, Sun } from "lucide-react";
+import { Download, Ellipsis, Keyboard, LogIn, LogOut, Moon, Settings2, Sun } from "lucide-react";
 import { Button } from "./ui/button";
 import {
 	DropdownMenu,
@@ -16,6 +16,7 @@ export function AppMenu({
 	toggleTheme,
 	showShortcuts,
 	showPreferences,
+	installApp,
 	user,
 	canSignIn,
 	signIn,
@@ -25,6 +26,7 @@ export function AppMenu({
 	toggleTheme: () => void;
 	showShortcuts: () => void;
 	showPreferences: () => void;
+	installApp?: () => void;
 	user: { name: string } | null | undefined;
 	canSignIn: boolean;
 	signIn: () => void;
@@ -80,6 +82,12 @@ export function AppMenu({
 						Keyboard shortcuts
 						<DropdownMenuShortcut>?</DropdownMenuShortcut>
 					</DropdownMenuItem>
+					{installApp && (
+						<DropdownMenuItem onClick={installApp}>
+							<Download />
+							Install app
+						</DropdownMenuItem>
+					)}
 				</DropdownMenuGroup>
 				{(user || canSignIn) && <DropdownMenuSeparator />}
 				{user ? (

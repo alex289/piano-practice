@@ -65,7 +65,10 @@ function SheetContent({
 						render={
 							<Button
 								variant="ghost"
-								className="absolute top-3 right-3 text-muted-foreground"
+								className={cn(
+									"absolute right-[calc(0.75rem+env(safe-area-inset-right))] text-muted-foreground",
+									side === "bottom" ? "top-3" : "top-[calc(0.75rem+env(safe-area-inset-top))]",
+								)}
 								size="icon-sm"
 							/>
 						}

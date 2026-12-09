@@ -5,6 +5,17 @@
 
 /* Follow the app's theme toggle rather than the OS preference. */
 @custom-variant dark (&:where(:root:not([data-theme='light']), :root:not([data-theme='light']) *));
+/* Portrait phones and short landscape phones share the compact practice layout. */
+@custom-variant compact {
+  @media (max-width: 639px), (max-height: 520px) and (max-width: 1024px) {
+    @slot;
+  }
+}
+@custom-variant landscape-compact {
+  @media (min-width: 640px) and (max-height: 520px) and (max-width: 1024px) {
+    @slot;
+  }
+}
 
 /* State variants used by the shadcn (base-nova) components; from shadcn/tailwind.css. */
 @custom-variant data-open (&:where([data-state='open']), &:where([data-open]:not([data-open='false'])));

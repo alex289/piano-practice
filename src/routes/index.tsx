@@ -16,7 +16,7 @@ import { PracticeQueue } from "../components/practice-queue";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { HistoryPanel } from "../components/history";
 import { Keyboard, computerKeys, maxOctave } from "../components/keyboard";
-import { Setup } from "../components/setup";
+import { Setup, SetupSheet } from "../components/setup";
 import { PracticeStage, type Countdown } from "../components/stage";
 import { audioContext, playNote } from "../practice/audio";
 import { swingFor, type Backing } from "../practice/backing";
@@ -68,6 +68,7 @@ function PianoPractice() {
 	const [backingError, setBackingError] = useState("");
 	const [sessionOpen, setSessionOpen] = useState(false);
 	const [sessionTab, setSessionTab] = useState<SessionTab>("history");
+	const [setupOpen, setSetupOpen] = useState(false);
 	const [showHelp, setShowHelp] = useState(false);
 	const [showPreferences, setShowPreferences] = useState(false);
 	const [showInstallHelp, setShowInstallHelp] = useState(false);
@@ -90,6 +91,23 @@ function PianoPractice() {
 		setLight(isLight);
 		applyTheme(isLight ? "light" : "dark");
 	}, []);
+
+	useEffect(() => {
+		if (!setupOpen || typeof window.matchMedia !== "function") {
+			return;
+		}
+		const media = window.matchMedia(
+			"(max-width: 639px), (max-height: 520px) and (max-width: 1024px)",
+		);
+		const sync = () => {
+			if (!media.matches) {
+				setSetupOpen(false);
+			}
+		};
+		sync();
+		media.addEventListener("change", sync);
+		return () => media.removeEventListener("change", sync);
+	}, [setupOpen]);
 
 	useEffect(() => {
 		if (!notice) {
@@ -193,7 +211,7 @@ function PianoPractice() {
 		queue.position !== null && nextPosition === null && practice.phase === "complete";
 	const scalePreview =
 		showScale && settings.mode === "scale" && practice.phase === "idle" && !practice.pending;
-	const anyDialogOpen = showHelp || sessionOpen || showPreferences || showInstallHelp;
+	const anyDialogOpen = showHelp || sessionOpen || showPreferences || showInstallHelp || setupOpen;
 
 	function startExercise(next = settings) {
 		lickPreview.stop();
@@ -618,6 +636,32 @@ function PianoPractice() {
 			preview = exercise.notes.slice(lickPreview.noteIndex, lickPreview.noteIndex + 1);
 		}
 	}
+	const frameNotes = useMemo(() => {
+		if (scalePreview && exercise.kind === "notes") {
+			return exercise.notes;
+		}
+		if (exercise.kind === "chords") {
+			return (currentChord ?? exercise.steps[0])?.notes ?? [];
+		}
+		if (exercise.kind === "notes" && exercise.notes.length > 0) {
+			const lowNote = Math.min(...exercise.notes);
+			const highNote = Math.max(...exercise.notes);
+			if (highNote - lowNote <= 14) {
+				return exercise.notes;
+			}
+			const index = listening && lickPreview.noteIndex >= 0 ? lickPreview.noteIndex : step;
+			return exercise.notes.slice(index, Math.min(exercise.notes.length, index + 3));
+		}
+		return [];
+	}, [scalePreview, exercise, currentChord, listening, lickPreview.noteIndex, step]);
+	const chordSelection =
+		exercise.kind === "chords" && active && practice.selected.length > 0
+			? {
+					notes: practice.selected,
+					onCheck: practice.checkSelected,
+					onClear: practice.clearSelected,
+				}
+			: null;
 	const fingering =
 		prefs.fingering !== "Off" && exercise.kind === "notes"
 			? fingeringFor(
@@ -637,13 +681,19 @@ function PianoPractice() {
 				className="min-h-dvh gap-0"
 			>
 				<header className="border-b border-border pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
-					<div className="mx-auto grid max-w-[1490px] grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 px-6 py-3 [grid-template-areas:'brand_tools'_'modes_modes'] max-sm:px-3 lg:grid-cols-[1fr_auto_1fr] lg:[grid-template-areas:'brand_modes_tools']">
+					<div className="mx-auto grid max-w-[1490px] grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 px-6 py-3 [grid-template-areas:'brand_tools'_'modes_modes'] max-sm:gap-y-2 max-sm:px-3 max-sm:py-2 md:grid-cols-[auto_1fr_auto] md:[grid-template-areas:'brand_modes_tools'] lg:grid-cols-[1fr_auto_1fr] landscape-compact:py-1.5">
 						<div className="flex items-center gap-2.5 [grid-area:brand]">
-							<img src="/icon-192.png" alt="" width={32} height={32} className="rounded-lg" />
-							<h1 className="font-semibold tracking-tight max-sm:sr-only">Piano Practice</h1>
+							<img
+								src="/icon-192.png"
+								alt=""
+								width={32}
+								height={32}
+								className="rounded-lg max-sm:size-7"
+							/>
+							<h1 className="font-semibold tracking-tight max-lg:sr-only">Piano Practice</h1>
 						</div>
 						<TabsList
-							className="h-10! w-full [grid-area:modes] lg:w-[26rem] [&>button]:gap-1.5 [&>button[data-active]]:bg-card [&>button[data-active]]:text-foreground [&>button[data-active]]:shadow-sm [&>button[data-active]_svg]:text-brand max-sm:[&_svg]:hidden"
+							className="h-10! w-full [grid-area:modes] compact:h-9! md:mx-auto md:max-w-[24rem] lg:w-[26rem] lg:max-w-none [&>button]:gap-1.5 [&>button[data-active]]:bg-card [&>button[data-active]]:text-foreground [&>button[data-active]]:shadow-sm [&>button[data-active]_svg]:text-brand max-sm:[&_svg]:hidden"
 							aria-label="Exercise modes"
 						>
 							{modes.map(({ id, label, icon: Icon }, index) => (
@@ -726,8 +776,11 @@ function PianoPractice() {
 						</div>
 					</div>
 				</header>
-				<main className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col justify-center pt-6 pr-[max(1.5rem,env(safe-area-inset-right))] pb-10 pl-[max(1.5rem,env(safe-area-inset-left))] max-sm:pt-4 max-sm:pr-[max(0.75rem,env(safe-area-inset-right))] max-sm:pb-5 max-sm:pl-[max(0.75rem,env(safe-area-inset-left))]">
-					<TabsContent value={settings.mode} className="flex flex-none flex-col gap-6 max-sm:gap-4">
+				<main className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col justify-center pt-6 pr-[max(1.5rem,env(safe-area-inset-right))] pb-10 pl-[max(1.5rem,env(safe-area-inset-left))] compact:justify-start compact:pt-2.5 compact:pr-[max(0.75rem,env(safe-area-inset-right))] compact:pb-2.5 compact:pl-[max(0.75rem,env(safe-area-inset-left))] landscape-compact:pt-1.5 landscape-compact:pb-1.5">
+					<TabsContent
+						value={settings.mode}
+						className="flex flex-none flex-col gap-6 compact:gap-2.5 landscape-compact:gap-1.5"
+					>
 						<Setup
 							settings={settings}
 							maxOctaves={maxOctaves}
@@ -737,7 +790,11 @@ function PianoPractice() {
 							queueLocked={queueRunning || queue.items.length >= queueLimit}
 							allKeysLocked={queueRunning || queue.items.length + 12 > queueLimit}
 						/>
-						<p className="-my-3 min-h-5 text-center text-xs text-muted-foreground" role="status">
+						<p
+							className="-my-3 min-h-5 text-center text-xs text-muted-foreground compact:my-0 compact:min-h-0 compact:data-[empty=true]:sr-only"
+							data-empty={!notice}
+							role="status"
+						>
 							{notice}
 						</p>
 						<PracticeStage
@@ -768,6 +825,7 @@ function PianoPractice() {
 							start={() => startExercise()}
 							restart={again}
 							stop={() => practice.stop()}
+							openSetup={() => setSetupOpen(true)}
 							queue={
 								queue.position !== null
 									? {
@@ -787,6 +845,7 @@ function PianoPractice() {
 					shift={shift}
 					target={targets}
 					preview={preview}
+					frame={frameNotes}
 					following={followDrill ? manualOctave === null : null}
 					toggleFollow={() => setManualOctave(manualOctave === null ? octave : null)}
 					pressed={practice.pressed}
@@ -801,10 +860,23 @@ function PianoPractice() {
 					names={names}
 					range={range}
 					computerKeysEnabled={prefs.computerKeys}
+					chordSelection={chordSelection}
 					onNote={screenNote}
 					onRelease={practice.noteOff}
 				/>
 			</Tabs>
+			<SetupSheet
+				open={setupOpen}
+				onOpenChange={setSetupOpen}
+				onStart={() => startExercise()}
+				settings={settings}
+				maxOctaves={maxOctaves}
+				change={update}
+				addToQueue={addToQueue}
+				addAllKeys={addAllKeys}
+				queueLocked={queueRunning || queue.items.length >= queueLimit}
+				allKeysLocked={queueRunning || queue.items.length + 12 > queueLimit}
+			/>
 			<SessionDrawer
 				open={sessionOpen}
 				onOpenChange={setSessionOpen}

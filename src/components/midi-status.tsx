@@ -56,10 +56,11 @@ export function MidiStatus({ midi, live }: { midi: ReturnType<typeof useMidi>; l
 					<Button
 						size="sm"
 						variant="ghost"
-						className="h-9 max-w-[200px] gap-2 text-muted-foreground data-[device=true]:bg-card data-[device=true]:text-foreground data-popup-open:bg-accent max-md:max-w-[120px]"
+						className="h-9 max-w-[200px] gap-2 text-muted-foreground data-[device=true]:bg-card data-[device=true]:text-foreground data-popup-open:bg-accent max-md:max-w-[120px] compact:data-[unsupported=true]:hidden"
 					/>
 				}
 				data-device={Boolean(device)}
+				data-unsupported={midi.status === "unsupported"}
 				aria-label={`MIDI: ${label}`}
 				onClick={() => {
 					if (midi.status === "idle") {

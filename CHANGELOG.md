@@ -1,5 +1,25 @@
 # piano-practice
 
+## 0.3.0
+
+### Minor Changes
+
+- [#10](https://github.com/alex289/piano-practice/pull/10) [`5b3e0af`](https://github.com/alex289/piano-practice/commit/5b3e0af24396ca920bbbf37c4983d590dece040c) Thanks [@alex289](https://github.com/alex289)! - Improve the mobile practice layout for training scales and chords on a phone:
+
+  - Collapse the exercise setup controls on phones and short landscape screens into a clean summary bar and a touch-friendly bottom sheet with a 6×2 key grid, labelled queue buttons, and a direct **Start** action.
+  - Compact the mobile header, stage card, and stats bar—and hide the MIDI button when Web MIDI is unsupported—so the target prompt and piano keys stay on screen together without scrolling.
+  - Widen on-screen piano keys on phones for comfortable touch play, auto-frame the active scale or chord in view, add a mini scrub bar for panning without hitting wrong notes, and place **Check chord** and **Clear** directly above the keys.
+
+- [#7](https://github.com/alex289/piano-practice/pull/7) [`c5b8ed2`](https://github.com/alex289/piano-practice/commit/c5b8ed23aa767a4bbcef93678bcbae5089ac1b65) Thanks [@alex289](https://github.com/alex289)! - Install Piano Practice as a Progressive Web App (PWA) on phones and desktops:
+
+  - Add a web app manifest, standard and maskable app icons, and an iOS home screen icon.
+  - Precache the app shell and static assets with a versioned service worker so the installed app opens and runs exercises offline (while keeping API and auth routes network-only).
+  - Sync the mobile status bar `theme-color` with the light/dark theme toggle, add safe-area insets for notches and home indicators, and offer **Install app** from the app menu.
+
+### Patch Changes
+
+- [#8](https://github.com/alex289/piano-practice/pull/8) [`878aba3`](https://github.com/alex289/piano-practice/commit/878aba34fc3a7e0a905d8d17a3c6de7526419eb1) Thanks [@alex289](https://github.com/alex289)! - Refine the practice interface with neutral graphite surfaces, natural warm-ivory and ebony piano keys in a recessed keybed tray, consistent 8px control radii and icon strokes, sentence-case headings, and a restrained brand indigo accent reserved for primary and target states.
+
 ## 0.2.0
 
 ### Minor Changes

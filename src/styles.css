@@ -38,77 +38,89 @@
   --color-popover: var(--card);
   --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
-  --color-primary-foreground: white;
+  --color-primary-foreground: #ffffff;
   --color-secondary: var(--muted);
-  --color-secondary-foreground: var(--foreground);
+  --color-secondary-foreground: var(--secondary-text);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--subtle);
   --color-accent: var(--muted);
   --color-accent-foreground: var(--foreground);
   --color-border: var(--border);
-  --color-input: var(--border);
+  --color-input: var(--border-strong);
   --color-ring: var(--indigo);
   --color-destructive: var(--wrong);
   --color-brand: var(--indigo);
   --color-brand-soft: var(--indigo-wash);
   --color-success: var(--correct);
   --color-warning: var(--timing);
-  --color-target: var(--target-bg);
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root {
   color-scheme: dark;
-  --background: #0c0c10;
-  --foreground: #faf9ff;
-  --card: #15151c;
-  --muted: #20202b;
-  --subtle: #a7a6b8;
-  --border: #2b2b37;
-  --primary: #5851df;
-  --indigo: #aca9ff;
-  --indigo-wash: #252240;
-  --correct: #67e2b1;
-  --wrong: #ff8fa5;
-  --timing: #ffd08c;
-  --target-bg: #1d1b32;
-  --radius: 0.75rem;
-  /* Piano keys look the same in both themes, so their colors live outside the theme switch. */
-  --key-white-from: #e7e6f0;
-  --key-white-to: #ffffff;
-  --key-white-edge: #8c8b9b;
-  --key-white-shadow: #d6d3e2;
-  --key-white-ink: #44445e;
-  --key-black-from: #323142;
-  --key-black-to: #161620;
-  --key-black-edge: #10101b;
-  --key-black-ink: #eeeeff;
-  --key-target: #ada8ff;
-  --key-target-ink: #212055;
-  --key-target-ring: #7166fa;
-  --key-preview: #d4d1ff;
-  --key-preview-ink: #29235e;
-  --key-held: #8580ea;
-  --key-held-ink: #151139;
-  --key-correct: #7ae8b8;
-  --key-correct-ink: #09352b;
-  --key-wrong: #ff9bb1;
-  --key-wrong-ink: #49182a;
+  /* Graphite neutral ramp for restful long practice sessions. */
+  --background: #141415;
+  --surface-deep: #0f0f10;
+  --card: #19191b;
+  --muted: #232325;
+  --foreground: #ededed;
+  --secondary-text: #a6a6ac;
+  --subtle: #8e8e94;
+  --border: rgb(237 237 237 / 0.08);
+  --border-strong: rgb(237 237 237 / 0.14);
+  /* Brand indigo from logo.png, reserved strictly for primary action and target focus. */
+  --primary: #4f46e5;
+  --indigo: #a5a1ff;
+  --indigo-wash: rgb(99 102 241 / 0.14);
+  /* Toned semantic colors seated inside graphite. */
+  --correct: #4cc38a;
+  --wrong: #ec5d61;
+  --timing: #e5a84b;
+  --radius: 0.5rem;
+
+  /* Physical piano keybed: natural warm ivory & matte ebony across both themes. */
+  --keybed-bg: #0f0f10;
+  --keybed-felt: #612026;
+  --key-white-from: #eeece4;
+  --key-white-to: #f8f7f2;
+  --key-white-edge: #c9c6bc;
+  --key-white-shadow: #dcd9cf;
+  --key-white-ink: #5c5952;
+  --key-black-from: #2c2c2f;
+  --key-black-to: #161618;
+  --key-black-edge: #0c0c0e;
+  --key-black-ink: #e4e4e7;
+  --key-target: #cfccff;
+  --key-target-ink: #1e1966;
+  --key-target-ring: #4f46e5;
+  --key-preview: #cbc6f6;
+  --key-preview-ink: #241f5c;
+  --key-held: #4f46e5;
+  --key-held-ink: #ffffff;
+  --key-correct: #9ce6c2;
+  --key-correct-ink: #0f3d28;
+  --key-wrong: #f5b3b6;
+  --key-wrong-ink: #5c161b;
 }
+
 :root[data-theme='light'] {
   color-scheme: light;
-  --background: #f4f4f9;
-  --foreground: #181827;
+  --background: #fafafa;
+  --surface-deep: #f0f0f2;
   --card: #ffffff;
-  --muted: #edeef6;
-  --subtle: #53536a;
-  --border: #dadae6;
-  --primary: #534bce;
-  --indigo: #4e46bf;
-  --indigo-wash: #e9e6ff;
-  --correct: #006448;
-  --wrong: #a82342;
-  --timing: #805300;
-  --target-bg: #eeecff;
+  --muted: #f4f4f5;
+  --foreground: #171717;
+  --secondary-text: #525252;
+  --subtle: #6e6e73;
+  --border: rgb(23 23 23 / 0.09);
+  --border-strong: rgb(23 23 23 / 0.16);
+  --primary: #4840d6;
+  --indigo: #4338ca;
+  --indigo-wash: rgb(72 64 214 / 0.1);
+  --correct: #15803d;
+  --wrong: #dc2626;
+  --timing: #b45309;
+  --keybed-bg: #1c1c1e;
 }
 
 @layer base {
@@ -119,10 +131,13 @@
     @apply border-border;
   }
   body {
-    @apply min-w-80 bg-background font-sans text-foreground;
+    @apply min-w-80 bg-background font-sans text-foreground antialiased;
   }
   button:enabled {
     @apply cursor-pointer;
+  }
+  svg.lucide {
+    stroke-width: 1.5;
   }
   /* shadcn components draw their own focus ring; plain elements get an outline. */
   :is(button, input):not([data-slot]):focus-visible {

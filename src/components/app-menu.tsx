@@ -39,14 +39,14 @@ export function AppMenu({
 				render={
 					<Button
 						variant="ghost"
-						size="icon-sm"
-						className="size-9 rounded-full data-popup-open:bg-accent"
+						size="icon"
+						className="text-muted-foreground data-popup-open:bg-muted"
 						aria-label={user ? `Account and settings for ${user.name}` : "Settings"}
 					/>
 				}
 			>
 				{initial ? (
-					<span className="grid size-7 place-items-center rounded-full bg-brand-soft text-xs font-semibold text-brand">
+					<span className="grid size-6 place-items-center rounded-md bg-muted text-xs font-medium text-foreground">
 						{initial}
 					</span>
 				) : (

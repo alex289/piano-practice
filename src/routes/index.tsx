@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createAuthClient } from "better-auth/react";
 import { AudioLines, Drum, History as HistoryIcon, Music2, Piano } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
-import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Shortcut, ShortcutProvider } from "../components/ui/shortcut";
 import { AppMenu } from "../components/app-menu";
@@ -127,7 +126,7 @@ function PianoPractice() {
 				}
 				const latencyMs = Math.max(-300, Math.min(300, prefs.latencyMs + offset));
 				updatePrefs({ latencyMs });
-				setNotice(`Timing adjustment set to ${latencyMs > 0 ? "+" : ""}${latencyMs} ms.`);
+				setNotice(`Timing adjustment set to ${latencyMs > 0 ? "+" : ""}${latencyMs} ms`);
 				return;
 			}
 			history.record({
@@ -354,7 +353,7 @@ function PianoPractice() {
 		// the progress grid stay on the same exercise family.
 		if (queue.add(settings)) {
 			setNotice(
-				`Added ${settings.mode === "rhythm" ? settings.pattern : "this exercise"} to the queue.`,
+				`Added ${settings.mode === "rhythm" ? settings.pattern : "this exercise"} to the queue`,
 			);
 			setSessionTab("queue");
 		}
@@ -363,7 +362,7 @@ function PianoPractice() {
 	function addAllKeys() {
 		const roots = rootsInCycle(settings.root, prefs.keyCycle);
 		if (queue.add(...roots.map((root) => ({ ...settings, root })))) {
-			setNotice(`Added 12 keys to the queue (${prefs.keyCycle.toLowerCase()}).`);
+			setNotice(`Added 12 keys to the queue (${prefs.keyCycle.toLowerCase()})`);
 			setSessionTab("queue");
 		}
 	}
@@ -400,7 +399,7 @@ function PianoPractice() {
 			try {
 				await audioContext();
 			} catch {
-				setBackingError("Backing audio is unavailable in this browser.");
+				setBackingError("Backing audio is unavailable in this browser");
 			}
 		}
 	}
@@ -681,8 +680,8 @@ function PianoPractice() {
 				className="min-h-dvh gap-0"
 			>
 				<header className="border-b border-border pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
-					<div className="mx-auto grid max-w-[1490px] grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 px-6 py-3 [grid-template-areas:'brand_tools'_'modes_modes'] max-sm:gap-y-2 max-sm:px-3 max-sm:py-2 md:grid-cols-[auto_1fr_auto] md:[grid-template-areas:'brand_modes_tools'] lg:grid-cols-[1fr_auto_1fr] landscape-compact:py-1.5">
-						<div className="flex items-center gap-2.5 [grid-area:brand]">
+					<div className="mx-auto grid max-w-[1440px] grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 px-6 py-3 [grid-template-areas:'brand_tools'_'modes_modes'] max-sm:gap-y-2 max-sm:px-3 max-sm:py-2 md:grid-cols-[auto_1fr_auto] md:[grid-template-areas:'brand_modes_tools'] lg:grid-cols-[1fr_auto_1fr] landscape-compact:py-1">
+						<div className="flex items-center gap-3 [grid-area:brand]">
 							<img
 								src="/icon-192.png"
 								alt=""
@@ -690,10 +689,10 @@ function PianoPractice() {
 								height={32}
 								className="rounded-lg max-sm:size-7"
 							/>
-							<h1 className="font-semibold tracking-tight max-lg:sr-only">Piano Practice</h1>
+							<h1 className="text-base leading-none font-medium max-lg:sr-only">Piano Practice</h1>
 						</div>
 						<TabsList
-							className="h-10! w-full [grid-area:modes] compact:h-9! md:mx-auto md:max-w-[24rem] lg:w-[26rem] lg:max-w-none [&>button]:gap-1.5 [&>button[data-active]]:bg-card [&>button[data-active]]:text-foreground [&>button[data-active]]:shadow-sm [&>button[data-active]_svg]:text-brand max-sm:[&_svg]:hidden"
+							className="w-full [grid-area:modes] compact:h-9 md:mx-auto md:max-w-[384px] lg:w-[416px] lg:max-w-none max-sm:[&_svg]:hidden"
 							aria-label="Exercise modes"
 						>
 							{modes.map(({ id, label, icon: Icon }, index) => (
@@ -709,7 +708,7 @@ function PianoPractice() {
 								/>
 							))}
 						</TabsList>
-						<div className="flex items-center justify-end gap-1.5 [grid-area:tools]">
+						<div className="flex items-center justify-end gap-2 [grid-area:tools]">
 							<MidiStatus midi={midi} live={practice.pressed.length > 0} />
 							<TempoControl
 								bpm={settings.bpm}
@@ -733,24 +732,26 @@ function PianoPractice() {
 								label="Practice history and queue"
 								trigger={
 									<Button
-										size="icon-sm"
+										size={queue.items.length > 0 && !needsAttention ? "sm" : "icon"}
 										variant="ghost"
-										className="relative size-9 text-muted-foreground"
+										className="relative h-9 text-muted-foreground"
 										aria-label={
 											needsAttention
 												? "Practice history and queue (needs attention)"
-												: "Practice history and queue"
+												: queue.items.length > 0
+													? `Practice history and queue (${queue.items.length} queued)`
+													: "Practice history and queue"
 										}
 										onClick={() => setSessionOpen(true)}
 									>
 										<HistoryIcon />
 										{needsAttention ? (
-											<span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-warning ring-2 ring-background" />
+											<span className="absolute top-2 right-2 size-1.5 rounded-full bg-warning" />
 										) : (
 											queue.items.length > 0 && (
-												<Badge className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 font-mono text-[10px] tabular-nums">
+												<span className="font-mono text-xs text-muted-foreground tabular-nums">
 													{queue.items.length}
-												</Badge>
+												</span>
 											)
 										)}
 									</Button>
@@ -776,27 +777,29 @@ function PianoPractice() {
 						</div>
 					</div>
 				</header>
-				<main className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col justify-center pt-6 pr-[max(1.5rem,env(safe-area-inset-right))] pb-10 pl-[max(1.5rem,env(safe-area-inset-left))] compact:justify-start compact:pt-2.5 compact:pr-[max(0.75rem,env(safe-area-inset-right))] compact:pb-2.5 compact:pl-[max(0.75rem,env(safe-area-inset-left))] landscape-compact:pt-1.5 landscape-compact:pb-1.5">
+				<main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col justify-center pt-8 pr-[max(1.5rem,env(safe-area-inset-right))] pb-8 pl-[max(1.5rem,env(safe-area-inset-left))] compact:justify-start compact:pt-2 compact:pr-[max(0.75rem,env(safe-area-inset-right))] compact:pb-2 compact:pl-[max(0.75rem,env(safe-area-inset-left))] landscape-compact:pt-1 landscape-compact:pb-1">
 					<TabsContent
 						value={settings.mode}
-						className="flex flex-none flex-col gap-6 compact:gap-2.5 landscape-compact:gap-1.5"
+						className="flex flex-none flex-col gap-4 compact:gap-2 landscape-compact:gap-1"
 					>
-						<Setup
-							settings={settings}
-							maxOctaves={maxOctaves}
-							change={update}
-							addToQueue={addToQueue}
-							addAllKeys={addAllKeys}
-							queueLocked={queueRunning || queue.items.length >= queueLimit}
-							allKeysLocked={queueRunning || queue.items.length + 12 > queueLimit}
-						/>
-						<p
-							className="-my-3 min-h-5 text-center text-xs text-muted-foreground compact:my-0 compact:min-h-0 compact:data-[empty=true]:sr-only"
-							data-empty={!notice}
-							role="status"
-						>
-							{notice}
-						</p>
+						<div className="flex flex-col gap-2 compact:contents">
+							<Setup
+								settings={settings}
+								maxOctaves={maxOctaves}
+								change={update}
+								addToQueue={addToQueue}
+								addAllKeys={addAllKeys}
+								queueLocked={queueRunning || queue.items.length >= queueLimit}
+								allKeysLocked={queueRunning || queue.items.length + 12 > queueLimit}
+							/>
+							<p
+								className="min-h-5 text-center text-xs text-muted-foreground compact:min-h-0 compact:data-[empty=true]:sr-only"
+								data-empty={!notice}
+								role="status"
+							>
+								{notice}
+							</p>
+						</div>
 						<PracticeStage
 							settings={runSettings}
 							practice={practice}

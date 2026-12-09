@@ -22,7 +22,7 @@ import { randomId } from "./history";
 
 export type RunView = Run & { insights: string[] };
 export type Finished = { run: Run; elapsedMs: number; calibrate: boolean };
-const idleFeedback: Feedback = { kind: "neutral", text: "Press Start when you’re ready." };
+const idleFeedback: Feedback = { kind: "neutral", text: "Press Start when you’re ready" };
 /** Time between Start and the first count-in click, so audio can be scheduled ahead. */
 const countInLead = 300;
 
@@ -176,7 +176,7 @@ export function usePractice({
 		active.current = run;
 		setFeedback({
 			kind: "neutral",
-			text: isTimed(next) ? "Listen for the count-in." : "Play the highlighted notes.",
+			text: isTimed(next) ? "Listen for the count-in" : "Play the highlighted notes",
 		});
 		setPending(false);
 		publish(run);

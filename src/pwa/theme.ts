@@ -4,8 +4,8 @@ export const themeStorageKey = "piano-theme";
 
 /** Matches `--background` in `src/styles.css` so mobile browser and PWA status bars blend in. */
 export const themeColors: Record<Theme, string> = {
-	dark: "#0c0c10",
-	light: "#f4f4f9",
+	dark: "#141415",
+	light: "#fafafa",
 };
 
 /** Applies the chosen theme to the document root and updates the `theme-color` meta tag. */

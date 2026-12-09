@@ -29,7 +29,7 @@ export function TempoControl({
 	const [draft, setDraft] = useState<string | null>(null);
 	const running = metronome || locked;
 	return (
-		<InputGroup className="h-9 w-auto bg-card dark:bg-card">
+		<InputGroup className="h-9 w-auto bg-card">
 			<InputGroupAddon align="inline-start" className="pl-0.5">
 				<Shortcut
 					label={
@@ -42,7 +42,7 @@ export function TempoControl({
 					keys="M"
 					trigger={
 						<Toggle
-							className="size-8 text-muted-foreground aria-pressed:bg-brand-soft aria-pressed:text-brand data-[error=true]:text-warning"
+							className="size-8 rounded-md border-0 text-muted-foreground data-[error=true]:text-warning"
 							data-error={error}
 							aria-label={running ? "Stop metronome" : "Start metronome"}
 							pressed={running}
@@ -55,7 +55,7 @@ export function TempoControl({
 				/>
 			</InputGroupAddon>
 			<InputGroupInput
-				className="h-full w-[3ch] flex-none px-0! text-right font-mono text-sm font-semibold tabular-nums [appearance:textfield] md:text-sm [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+				className="h-full w-[3ch] flex-none px-0! text-right font-mono text-sm font-medium tabular-nums [appearance:textfield] md:text-sm [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
 				aria-label="Tempo in beats per minute"
 				title={locked ? "Stop the timed drill to change the tempo" : undefined}
 				disabled={locked}
@@ -85,26 +85,26 @@ export function TempoControl({
 			/>
 			<InputGroupAddon align="inline-end" className="gap-0 pr-0.5">
 				<InputGroupText
-					className="pl-1 text-[11px] font-medium tracking-wide max-sm:data-[running=false]:pr-1.5"
+					className="pl-1 text-xs font-normal text-muted-foreground max-sm:data-[running=false]:pr-2"
 					data-running={running}
 				>
 					BPM
 				</InputGroupText>
 				<span
-					className="flex gap-1 px-1.5 max-sm:data-[running=false]:hidden"
+					className="flex gap-1 px-2 max-sm:data-[running=false]:hidden"
 					data-running={running}
 					aria-hidden="true"
 				>
 					{[0, 1, 2, 3].map((i) => (
 						<i
-							className="size-1.5 rounded-full bg-muted-foreground/30 transition-colors duration-75 data-[lit=true]:bg-brand data-[accent=true]:data-[lit=true]:scale-125"
+							className="size-1.5 rounded-full bg-muted-foreground/30 transition-[background-color,transform] duration-150 ease-ui data-[lit=true]:bg-foreground data-[accent=true]:data-[lit=true]:scale-125 data-[accent=true]:data-[lit=true]:bg-primary"
 							key={i}
 							data-lit={i === beat}
 							data-accent={i === 0}
 						/>
 					))}
 				</span>
-				<Separator orientation="vertical" className="mx-0.5 self-center data-vertical:h-5" />
+				<Separator orientation="vertical" className="mx-1 self-center data-vertical:h-4" />
 				<BackingControl {...backing} />
 			</InputGroupAddon>
 		</InputGroup>

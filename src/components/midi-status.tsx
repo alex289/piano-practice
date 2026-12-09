@@ -28,7 +28,7 @@ function guidance(midi: ReturnType<typeof useMidi>) {
 		default:
 			return midi.inputs.length
 				? midi.lastNote
-					? "Notes are arriving."
+					? "Notes are arriving"
 					: "Connected. Play any key to test. If nothing shows, pick another input below."
 				: "No MIDI inputs found. Switch the piano on, use its USB TO HOST port, and close other apps that use it.";
 	}
@@ -56,7 +56,7 @@ export function MidiStatus({ midi, live }: { midi: ReturnType<typeof useMidi>; l
 					<Button
 						size="sm"
 						variant="ghost"
-						className="h-9 max-w-[200px] gap-2 text-muted-foreground data-[device=true]:bg-card data-[device=true]:text-foreground data-popup-open:bg-accent max-md:max-w-[120px] compact:data-[unsupported=true]:hidden"
+						className="h-9 max-w-[200px] gap-2 text-muted-foreground data-[device=true]:border data-[device=true]:border-input data-[device=true]:bg-card data-[device=true]:text-foreground data-popup-open:bg-muted max-md:max-w-[120px] compact:data-[unsupported=true]:hidden"
 					/>
 				}
 				data-device={Boolean(device)}
@@ -70,7 +70,7 @@ export function MidiStatus({ midi, live }: { midi: ReturnType<typeof useMidi>; l
 			>
 				{device ? (
 					<span
-						className="size-2 shrink-0 rounded-full bg-success shadow-[0_0_0_3px_color-mix(in_srgb,var(--correct)_20%,transparent)] data-[live=true]:shadow-[0_0_10px_var(--correct)]"
+						className="size-2 shrink-0 rounded-full bg-success transition-transform duration-150 ease-ui data-[live=true]:scale-125"
 						data-live={live}
 					/>
 				) : (
@@ -112,7 +112,7 @@ export function MidiStatus({ midi, live }: { midi: ReturnType<typeof useMidi>; l
 					</Select>
 				)}
 				{midi.lastNote && (
-					<dl className="grid grid-cols-2 gap-1 text-xs text-muted-foreground [&_dd]:font-mono [&_dd]:text-foreground">
+					<dl className="grid grid-cols-2 gap-2 text-xs text-muted-foreground [&_dd]:font-mono [&_dd]:text-foreground [&_dd]:tabular-nums">
 						<div>
 							<dt>Last note</dt>
 							<dd>

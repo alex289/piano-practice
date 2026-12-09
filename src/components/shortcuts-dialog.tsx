@@ -41,17 +41,15 @@ export function ShortcutsDialog({
 }) {
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-h-[calc(100dvh-2rem)] gap-5 overflow-auto p-6 sm:max-w-[40rem] max-sm:p-4">
+			<DialogContent className="max-h-[calc(100dvh-2rem)] gap-6 overflow-auto p-6 sm:max-w-[40rem] max-sm:p-4">
 				<DialogHeader>
 					<DialogTitle>Keyboard shortcuts</DialogTitle>
 				</DialogHeader>
-				<div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+				<div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
 					{groups.map((group) => (
 						<section key={group.title}>
-							<h3 className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-								{group.title}
-							</h3>
-							<dl className="grid gap-1.5 text-sm">
+							<h3 className="mb-2 text-xs font-medium text-muted-foreground">{group.title}</h3>
+							<dl className="grid gap-2 text-sm">
 								{group.items.map(([keys, action]) => (
 									<div key={keys} className="flex items-center justify-between gap-4">
 										<dt>{action}</dt>

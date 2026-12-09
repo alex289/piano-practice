@@ -85,10 +85,7 @@ function Field<T>({
 				}
 			}}
 		>
-			<SelectTrigger
-				aria-label={label}
-				className={`gap-2 bg-card pl-3 data-[size=default]:h-9 dark:bg-card dark:hover:bg-muted ${className ?? ""}`}
-			>
+			<SelectTrigger aria-label={label} className={`gap-2 bg-card pl-3 ${className ?? ""}`}>
 				<span className="shrink-0 text-xs text-muted-foreground" aria-hidden="true">
 					{label}
 				</span>
@@ -191,7 +188,7 @@ export function Setup({
 				<ToggleGroup
 					aria-label={progression ? "Key" : "Root note"}
 					spacing={0.5}
-					className="grid h-9 grid-cols-12 border border-border bg-card p-0.5"
+					className="grid h-9 grid-cols-12 rounded-[10px] border border-input bg-card p-1"
 					value={[String(settings.root)]}
 					onValueChange={(value) => {
 						if (value[0] !== undefined) {
@@ -204,7 +201,7 @@ export function Setup({
 							key={root}
 							value={String(root)}
 							size="sm"
-							className="h-full min-w-8 rounded-md px-1 font-mono text-[13px] font-normal text-muted-foreground tabular-nums aria-pressed:bg-primary aria-pressed:font-semibold aria-pressed:text-primary-foreground aria-pressed:shadow-sm"
+							className="h-full min-w-8 rounded-md border-0 px-1 font-mono text-xs font-normal text-muted-foreground tabular-nums aria-pressed:bg-primary aria-pressed:font-medium aria-pressed:text-primary-foreground dark:aria-pressed:shadow-none"
 						>
 							{rootName(settings, root)}
 						</ToggleGroupItem>
@@ -314,7 +311,7 @@ export function Setup({
 					label="Play against a count-in and grade timing"
 					trigger={
 						<Toggle
-							className="h-9 gap-1.5 border border-border bg-card px-3 text-muted-foreground aria-pressed:bg-brand-soft aria-pressed:text-brand"
+							className="h-9 gap-2 border border-input bg-card px-3 text-muted-foreground aria-pressed:border-input aria-pressed:bg-muted aria-pressed:text-foreground dark:aria-pressed:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]"
 							pressed={settings.timed}
 							onPressedChange={(timed) => change({ timed })}
 						>
@@ -334,7 +331,7 @@ export function Setup({
 					onChange={(subdivision) => change({ subdivision })}
 				/>
 			)}
-			<div className="flex items-center">
+			<div className="flex items-center gap-1">
 				<Shortcut
 					label="Add this exercise to the practice queue"
 					trigger={
@@ -406,10 +403,10 @@ export function SetupSheet({
 		<Sheet open={open} onOpenChange={onOpenChange}>
 			<SheetContent side="bottom" className="max-h-[85dvh] gap-0 rounded-t-2xl p-0">
 				<div
-					className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-muted-foreground/30"
+					className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/30"
 					aria-hidden="true"
 				/>
-				<SheetHeader className="border-b border-border px-4 pt-2.5 pb-3 pr-12 text-left">
+				<SheetHeader className="border-b border-border px-4 py-3 pr-12 text-left">
 					<SheetTitle>{titleFor(settings)}</SheetTitle>
 					<SheetDescription>
 						{mode === "lick" ? licks[settings.lick].description : setupSummary(settings)}
@@ -418,13 +415,13 @@ export function SetupSheet({
 				<div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
 					{mode !== "rhythm" && (
 						<div className="space-y-2">
-							<span className="block text-xs font-medium tracking-wide text-muted-foreground uppercase">
+							<span className="block text-xs font-medium text-muted-foreground">
 								{progression ? "Key" : "Root note"}
 							</span>
 							<ToggleGroup
 								aria-label={progression ? "Key" : "Root note"}
-								spacing={1.5}
-								className="grid w-full grid-cols-6 gap-1.5 bg-transparent p-0"
+								spacing={2}
+								className="grid w-full grid-cols-6 gap-2 bg-transparent p-0"
 								value={[String(settings.root)]}
 								onValueChange={(value) => {
 									if (value[0] !== undefined) {
@@ -436,7 +433,7 @@ export function SetupSheet({
 									<ToggleGroupItem
 										key={root}
 										value={String(root)}
-										className="h-10 w-full rounded-lg border border-border bg-card font-mono text-sm font-medium text-muted-foreground tabular-nums aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:font-semibold aria-pressed:text-primary-foreground aria-pressed:shadow-sm"
+										className="h-10 w-full rounded-lg border border-input bg-card font-mono text-sm font-normal text-muted-foreground tabular-nums aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:font-medium aria-pressed:text-primary-foreground dark:aria-pressed:shadow-none"
 									>
 										{rootName(settings, root)}
 									</ToggleGroupItem>
@@ -444,7 +441,7 @@ export function SetupSheet({
 							</ToggleGroup>
 						</div>
 					)}
-					<div className="grid grid-cols-2 gap-2.5">
+					<div className="grid grid-cols-2 gap-2">
 						{mode === "scale" && (
 							<>
 								<Field
@@ -584,7 +581,7 @@ export function SetupSheet({
 						)}
 						{canTime && (
 							<Toggle
-								className="col-span-2 h-10 w-full gap-1.5 border border-border bg-card px-3 text-muted-foreground aria-pressed:border-brand/40 aria-pressed:bg-brand-soft aria-pressed:text-brand"
+								className="col-span-2 h-10 w-full gap-2 border border-input bg-card px-3 text-muted-foreground"
 								pressed={settings.timed}
 								onPressedChange={(timed) => change({ timed })}
 							>
@@ -633,7 +630,7 @@ export function SetupSheet({
 						)}
 					</div>
 				</div>
-				<div className="flex items-center gap-2 border-t border-border bg-card/60 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+				<div className="flex items-center gap-2 border-t border-border bg-muted/40 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 					<Button variant="outline" className="h-10 flex-1" onClick={() => onOpenChange(false)}>
 						Done
 					</Button>

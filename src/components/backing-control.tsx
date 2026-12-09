@@ -39,7 +39,7 @@ export function BackingControl({
 					<Button
 						size="sm"
 						variant="ghost"
-						className="gap-1.5 px-2 text-muted-foreground data-[enabled=true]:text-brand data-popup-open:bg-accent"
+						className="h-8 gap-2 rounded-md px-2 text-muted-foreground data-[enabled=true]:text-foreground data-popup-open:bg-muted"
 					/>
 				}
 				aria-label={enabled ? `Backing track: ${backing}` : "Backing track"}
@@ -51,7 +51,7 @@ export function BackingControl({
 			<PopoverContent align="end" sideOffset={8} className="w-64 gap-4 p-4">
 				<PopoverHeader>
 					<PopoverTitle>Backing track</PopoverTitle>
-					<PopoverDescription>Plays during exercises at your tempo.</PopoverDescription>
+					<PopoverDescription>Plays during exercises at your tempo</PopoverDescription>
 				</PopoverHeader>
 				<Select
 					value={backing}

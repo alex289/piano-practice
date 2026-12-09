@@ -63,17 +63,17 @@ test("exposes a valid web app manifest, icons, service worker, and synced theme 
 	expect(swResponse.headers()["cache-control"]).toBe("no-cache");
 
 	const themeMeta = page.locator('meta[name="theme-color"]');
-	await expect(themeMeta).toHaveAttribute("content", "#0c0c10");
+	await expect(themeMeta).toHaveAttribute("content", "#141415");
 
 	await page.getByRole("button", { name: "Settings" }).click();
 	await page.getByRole("menuitem", { name: "Light theme" }).click();
-	await expect(themeMeta).toHaveAttribute("content", "#f4f4f9");
+	await expect(themeMeta).toHaveAttribute("content", "#fafafa");
 
 	await Promise.all([
 		page.waitForResponse((response) => new URL(response.url()).pathname === "/api/practice"),
 		page.reload(),
 	]);
-	await expect(themeMeta).toHaveAttribute("content", "#f4f4f9");
+	await expect(themeMeta).toHaveAttribute("content", "#fafafa");
 });
 
 test("loads and runs exercises offline after the service worker activates", async ({

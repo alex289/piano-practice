@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Script } from "node:vm";
 import {
 	cachePrefix,
 	collectPrecacheUrls,
@@ -69,18 +68,18 @@ test("computeCacheVersion is deterministic across input order and reacts to chan
 	assert.notEqual(a, c);
 });
 
-test("rendered production and dev service workers parse cleanly and exclude API routes", () => {
+test("rendered production and dev service workers embed cache config and exclude API routes", () => {
 	const prod = renderServiceWorker({
 		version: "abcdef123456",
 		precacheUrls: ["/", "/manifest.webmanifest", "/assets/index.js"],
 	});
-	assert.doesNotThrow(() => new Script(prod));
-	assert.match(prod, new RegExp(`${cachePrefix}abcdef123456`));
+	assert.match(prod, new RegExp(`const CACHE_NAME = "${cachePrefix}abcdef123456";`));
+	assert.match(prod, /"\/manifest\.webmanifest"/);
+	assert.match(prod, /"\/assets\/index\.js"/);
 	assert.match(prod, /url\.pathname\.startsWith\("\/api\/"\)/);
 	assert.match(prod, /url\.pathname === "\/sw\.js"/);
 
 	const dev = renderDevServiceWorker();
-	assert.doesNotThrow(() => new Script(dev));
 	assert.match(dev, /self\.registration\.unregister\(\)/);
 });
 

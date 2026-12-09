@@ -1,6 +1,5 @@
 import { History as HistoryIcon, ListMusic } from "lucide-react";
 import type { ReactNode } from "react";
-import { Badge } from "./ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 
@@ -34,16 +33,16 @@ export function SessionDrawer({
 				>
 					<SheetHeader className="border-b border-border py-3 pr-14">
 						<SheetTitle className="sr-only">Practice history and queue</SheetTitle>
-						<TabsList className="h-9! w-full [&>button[data-active]]:bg-card [&>button[data-active]]:text-foreground">
+						<TabsList className="w-full">
 							<TabsTrigger value="history">
 								<HistoryIcon /> History
 							</TabsTrigger>
 							<TabsTrigger value="queue">
 								<ListMusic /> Queue
 								{queueCount > 0 && (
-									<Badge className="h-4 min-w-4 bg-brand-soft px-1 font-mono text-[11px] text-brand tabular-nums">
+									<span className="font-mono text-xs text-muted-foreground tabular-nums">
 										{queueCount}
-									</Badge>
+									</span>
 								)}
 							</TabsTrigger>
 						</TabsList>

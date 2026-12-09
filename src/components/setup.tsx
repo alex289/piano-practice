@@ -48,10 +48,7 @@ function Field<T>({
 				}
 			}}
 		>
-			<SelectTrigger
-				aria-label={label}
-				className="gap-2 bg-card pl-3 data-[size=default]:h-9 dark:bg-card dark:hover:bg-muted max-sm:flex-auto"
-			>
+			<SelectTrigger aria-label={label} className="gap-2 bg-card pl-3 max-sm:flex-auto">
 				<span className="text-xs text-muted-foreground" aria-hidden="true">
 					{label}
 				</span>
@@ -119,7 +116,7 @@ export function Setup({
 				<ToggleGroup
 					aria-label={progression ? "Key" : "Root note"}
 					spacing={0.5}
-					className="grid h-9 grid-cols-12 border border-border bg-card p-0.5 max-sm:w-full"
+					className="grid h-9 grid-cols-12 rounded-[10px] border border-input bg-card p-1 max-sm:w-full"
 					value={[String(settings.root)]}
 					onValueChange={(value) => {
 						if (value[0] !== undefined) {
@@ -132,7 +129,7 @@ export function Setup({
 							key={root}
 							value={String(root)}
 							size="sm"
-							className="h-full min-w-8 rounded-md px-1 font-mono text-[13px] font-normal text-muted-foreground tabular-nums aria-pressed:bg-primary aria-pressed:font-semibold aria-pressed:text-primary-foreground aria-pressed:shadow-sm max-sm:min-w-0"
+							className="h-full min-w-8 rounded-md px-1 font-mono text-xs font-normal text-muted-foreground tabular-nums aria-pressed:bg-primary aria-pressed:font-medium aria-pressed:text-primary-foreground max-sm:min-w-0"
 						>
 							{rootName(settings, root)}
 						</ToggleGroupItem>
@@ -250,7 +247,7 @@ export function Setup({
 					label="Play against a count-in and grade timing"
 					trigger={
 						<Toggle
-							className="h-9 gap-1.5 border border-border bg-card px-3 text-muted-foreground aria-pressed:bg-brand-soft aria-pressed:text-brand"
+							className="h-9 gap-2 border border-input bg-card px-3 text-muted-foreground aria-pressed:border-input aria-pressed:bg-muted aria-pressed:text-foreground dark:aria-pressed:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]"
 							pressed={settings.timed}
 							onPressedChange={(timed) => change({ timed })}
 						>
@@ -270,7 +267,7 @@ export function Setup({
 					onChange={(subdivision) => change({ subdivision })}
 				/>
 			)}
-			<div className="flex items-center">
+			<div className="flex items-center gap-1">
 				<Shortcut
 					label="Add this exercise to the practice queue"
 					trigger={

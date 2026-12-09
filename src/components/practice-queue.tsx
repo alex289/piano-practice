@@ -49,28 +49,28 @@ export function PracticeQueue({
 	}
 
 	return (
-		<div className="mt-4 space-y-3">
+		<div className="mt-4 space-y-4">
 			<ol
 				aria-label="Queued exercises"
-				className="divide-y divide-border overflow-hidden rounded-lg border border-border"
+				className="divide-y divide-border overflow-hidden rounded-xl border border-border"
 			>
 				{items.map((entry, index) => (
 					<li
 						key={entry.id}
 						aria-current={index === position ? "step" : undefined}
-						className="flex items-center gap-2 px-2 py-2 aria-[current=step]:bg-brand-soft"
+						className="flex items-center gap-2 px-3 py-2 aria-[current=step]:bg-brand-soft"
 					>
-						<span className="w-5 shrink-0 text-right font-mono text-xs text-muted-foreground">
+						<span className="w-6 shrink-0 text-right font-mono text-xs text-muted-foreground tabular-nums">
 							{index + 1}.
 						</span>
 						<div className="min-w-0 flex-1 text-sm">
-							<strong className="block truncate">{titleFor(entry.settings)}</strong>
-							<span className="line-clamp-2 text-xs text-muted-foreground">
+							<strong className="block truncate font-medium">{titleFor(entry.settings)}</strong>
+							<span className="line-clamp-2 text-xs text-secondary-foreground">
 								{detailFor(entry.settings)}
 							</span>
 						</div>
 						{!running && (
-							<div className="flex shrink-0 gap-0.5">
+							<div className="flex shrink-0 gap-1">
 								<Button
 									size="icon-xs"
 									variant="ghost"
@@ -102,17 +102,19 @@ export function PracticeQueue({
 					</li>
 				))}
 			</ol>
-			<label className="flex items-center gap-2.5 text-sm text-muted-foreground">
-				<Checkbox checked={autoAdvance} onCheckedChange={toggleAutoAdvance} />
-				Auto-advance after results
-			</label>
-			<label className="flex items-center gap-2.5 text-sm text-muted-foreground data-[disabled=true]:opacity-50">
-				<Checkbox checked={threshold} onCheckedChange={toggleThreshold} disabled={!autoAdvance} />
-				Only after 90% accuracy or better
-			</label>
+			<div className="grid gap-2">
+				<label className="flex items-center gap-2 text-sm text-secondary-foreground">
+					<Checkbox checked={autoAdvance} onCheckedChange={toggleAutoAdvance} />
+					Auto-advance after results
+				</label>
+				<label className="flex items-center gap-2 text-sm text-secondary-foreground data-[disabled=true]:opacity-50">
+					<Checkbox checked={threshold} onCheckedChange={toggleThreshold} disabled={!autoAdvance} />
+					Only after 90% accuracy or better
+				</label>
+			</div>
 			{running ? (
 				<div className="flex flex-wrap items-center justify-between gap-2">
-					<p role="status" className="text-xs text-muted-foreground">
+					<p role="status" className="text-xs text-muted-foreground tabular-nums">
 						{finished ? "Queue complete" : `Exercise ${position + 1} of ${items.length}`}
 					</p>
 					<Button size="sm" variant="outline" onClick={end}>

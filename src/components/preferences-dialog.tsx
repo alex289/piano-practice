@@ -10,8 +10,8 @@ import { Slider } from "./ui/slider";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
 	return (
-		<section className="grid gap-2.5">
-			<h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</h3>
+		<section className="grid gap-3">
+			<h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
 			{children}
 		</section>
 	);
@@ -29,7 +29,7 @@ function Check({
 	onChange: (checked: boolean) => void;
 }) {
 	return (
-		<label className="flex items-start gap-2.5 text-sm">
+		<label className="flex items-start gap-3 text-sm">
 			<Checkbox className="mt-0.5" checked={checked} onCheckedChange={onChange} />
 			<span>
 				{label}
@@ -137,7 +137,7 @@ export function PreferencesDialog({
 			<DialogContent className="max-h-[calc(100dvh-2rem)] gap-6 overflow-auto p-6 sm:max-w-[36rem] max-sm:p-4">
 				<DialogHeader>
 					<DialogTitle>Preferences</DialogTitle>
-					<DialogDescription>Saved in this browser.</DialogDescription>
+					<DialogDescription>Saved in this browser</DialogDescription>
 				</DialogHeader>
 				<Section title="Keyboard and MIDI">
 					<Choice<KeyboardSize>
@@ -148,7 +148,7 @@ export function PreferencesDialog({
 					/>
 					<Check
 						label="Start by playing"
-						hint="The first MIDI note starts the exercise, or its count-in."
+						hint="The first MIDI note starts the exercise, or its count-in"
 						checked={p.playToStart}
 						onChange={(playToStart) => update({ playToStart })}
 					/>
@@ -275,7 +275,7 @@ export function PreferencesDialog({
 				<Section title="History">
 					<Check
 						label="Keep guest history in this browser"
-						hint="Signed-in history is always saved to your account."
+						hint="Signed-in history is always saved to your account"
 						checked={p.localHistory}
 						onChange={(localHistory) => update({ localHistory })}
 					/>

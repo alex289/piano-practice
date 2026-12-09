@@ -1,4 +1,5 @@
 import {
+	Check,
 	ChevronLeft,
 	ChevronRight,
 	Lightbulb,
@@ -6,6 +7,7 @@ import {
 	Target,
 	Volume2,
 	VolumeX,
+	X,
 } from "lucide-react";
 import { useMemo, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Button } from "./ui/button";
@@ -107,9 +109,9 @@ export function Keyboard(props: Props) {
 
 	return (
 		<section className="mt-auto border-t border-border bg-card" aria-label="Practice keyboard">
-			<div className="mx-auto max-w-[1490px] px-6 pt-2.5 pb-5 max-sm:px-3 max-sm:pb-3">
-				<div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-					<p className="flex items-center gap-1.5 text-xs text-muted-foreground max-md:hidden">
+			<div className="mx-auto max-w-[1440px] px-6 py-4 max-sm:px-4 max-sm:py-3">
+				<div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+					<p className="flex items-center gap-2 text-xs text-muted-foreground max-md:hidden">
 						{props.computerKeysEnabled ? (
 							<>
 								Play your MIDI piano, click, or type
@@ -130,13 +132,13 @@ export function Keyboard(props: Props) {
 							"Play your MIDI piano or click the keys. Use the arrow keys to move between keys."
 						)}
 					</p>
-					<div className="flex flex-wrap items-center gap-0.5 max-md:w-full max-md:justify-between">
+					<div className="flex flex-wrap items-center gap-1 max-md:w-full max-md:justify-between">
 						{props.following !== null && (
 							<Shortcut
 								label="Follow the target chord’s register"
 								trigger={
 									<Toggle
-										className="h-8 gap-1.5 px-2.5 text-muted-foreground aria-pressed:bg-brand-soft aria-pressed:text-brand"
+										className="h-8 gap-2 px-3 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
 										pressed={props.following}
 										onPressedChange={props.toggleFollow}
 									>
@@ -150,7 +152,7 @@ export function Keyboard(props: Props) {
 							keys="Shift+H"
 							trigger={
 								<Toggle
-									className="h-8 gap-1.5 px-2.5 text-muted-foreground aria-pressed:bg-brand-soft aria-pressed:text-brand"
+									className="h-8 gap-2 px-3 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
 									pressed={props.hints}
 									onPressedChange={props.toggleHints}
 								>
@@ -159,7 +161,7 @@ export function Keyboard(props: Props) {
 							}
 						/>
 						<Toggle
-							className="h-8 gap-1.5 px-2.5 text-muted-foreground aria-pressed:bg-brand-soft aria-pressed:text-brand"
+							className="h-8 gap-2 px-3 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
 							pressed={props.sound}
 							onPressedChange={props.toggleSound}
 						>
@@ -170,7 +172,7 @@ export function Keyboard(props: Props) {
 							label="Show all 88 keys"
 							trigger={
 								<Toggle
-									className="h-8 gap-1.5 px-2.5 text-muted-foreground aria-pressed:bg-brand-soft aria-pressed:text-brand"
+									className="h-8 gap-2 px-3 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
 									pressed={props.full}
 									onPressedChange={props.toggleFull}
 								>
@@ -178,14 +180,14 @@ export function Keyboard(props: Props) {
 								</Toggle>
 							}
 						/>
-						<div className="ml-1 flex items-center rounded-lg border border-border whitespace-nowrap font-mono text-xs text-muted-foreground tabular-nums">
+						<div className="flex h-8 items-center gap-1 rounded-lg border border-input bg-background px-1 whitespace-nowrap font-mono text-xs text-secondary-foreground tabular-nums md:ml-2 dark:bg-(--surface-deep)">
 							<Shortcut
 								label="Lower keyboard octave"
 								keys="Z"
 								trigger={
 									<Button
 										variant="ghost"
-										size="icon-sm"
+										size="icon-xs"
 										aria-label="Lower keyboard octave"
 										onClick={() => props.shift(-1)}
 										disabled={props.octave <= 0}
@@ -194,7 +196,7 @@ export function Keyboard(props: Props) {
 									</Button>
 								}
 							/>
-							<span>
+							<span className="px-1">
 								{noteName(low, props.names)}–{noteName(high, props.names)}
 							</span>
 							<Shortcut
@@ -203,7 +205,7 @@ export function Keyboard(props: Props) {
 								trigger={
 									<Button
 										variant="ghost"
-										size="icon-sm"
+										size="icon-xs"
 										aria-label="Raise keyboard octave"
 										onClick={() => props.shift(1)}
 										disabled={props.octave >= maxOctave}
@@ -215,22 +217,24 @@ export function Keyboard(props: Props) {
 						</div>
 					</div>
 				</div>
-				<div className="relative">
+				<div className="relative overflow-hidden rounded-xl border border-input bg-(--keybed-bg) p-1 pt-2">
 					{below.length > 0 && (
-						<span className="absolute top-1 left-1 z-[4] rounded-md bg-brand px-1.5 py-0.5 font-mono text-[11px] text-white shadow">
-							◀ {below.map((note) => noteName(note, props.names)).join(" ")}
+						<span className="absolute top-2 left-2 z-[4] inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 font-mono text-xs text-primary-foreground tabular-nums">
+							<ChevronLeft className="size-3" aria-hidden="true" />
+							{below.map((note) => noteName(note, props.names)).join(" ")}
 						</span>
 					)}
 					{above.length > 0 && (
-						<span className="absolute top-1 right-1 z-[4] rounded-md bg-brand px-1.5 py-0.5 font-mono text-[11px] text-white shadow">
-							{above.map((note) => noteName(note, props.names)).join(" ")} ▶
+						<span className="absolute top-2 right-2 z-[4] inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 font-mono text-xs text-primary-foreground tabular-nums">
+							{above.map((note) => noteName(note, props.names)).join(" ")}
+							<ChevronRight className="size-3" aria-hidden="true" />
 						</span>
 					)}
-					<div className="overflow-x-auto [scrollbar-width:thin]">
+					<div className="relative overflow-x-auto rounded-lg [scrollbar-width:thin] before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-[2] before:h-0.5 before:bg-(--keybed-felt)">
 						<div
 							role="group"
 							aria-label={`Piano keys ${noteName(low, props.names)} to ${noteName(high, props.names)}`}
-							className="relative h-[clamp(123px,15vw,189px)] min-w-[660px] touch-pan-x [--white:calc(100%/var(--white-keys))] data-[full=true]:min-w-[1300px] max-sm:h-[150px] max-sm:min-w-[552px]"
+							className="relative h-[clamp(128px,15vw,192px)] min-w-[672px] touch-pan-x [--white:calc(100%/var(--white-keys))] data-[full=true]:min-w-[1312px] max-sm:h-[152px] max-sm:min-w-[560px]"
 							data-full={props.full}
 							style={{ "--white-keys": layout.whiteKeys } as CSSProperties}
 						>
@@ -266,10 +270,10 @@ export function Keyboard(props: Props) {
 										type="button"
 										data-note={note}
 										tabIndex={note === tabStop ? 0 : -1}
-										className={`absolute flex touch-pan-x flex-col items-center justify-end rounded-b-md border p-0 font-mono text-[clamp(.61rem,1vw,.78rem)] transition-[background,box-shadow,opacity] duration-150 focus-visible:z-[3] data-[outside=true]:opacity-45 motion-reduce:transition-none data-[state=target]:bg-(--key-target) data-[state=target]:text-(--key-target-ink) data-[state=target]:shadow-[inset_0_0_0_2px_var(--key-target-ring),0_0_12px_color-mix(in_srgb,var(--key-target-ring)_45%,transparent)] data-[state=preview]:bg-(--key-preview) data-[state=preview]:text-(--key-preview-ink) data-[state=held]:bg-(--key-held) data-[state=held]:text-(--key-held-ink) data-[state=correct]:bg-(--key-correct) data-[state=correct]:text-(--key-correct-ink) data-[state=wrong]:bg-(--key-wrong) data-[state=wrong]:text-(--key-wrong-ink) data-[state]:bg-none ${
+										className={`absolute flex touch-pan-x flex-col items-center justify-end rounded-b-md border p-0 font-mono text-[clamp(0.6875rem,0.9vw,0.75rem)] transition-[background-color,box-shadow,opacity,transform] duration-150 ease-ui focus-visible:z-[3] data-[outside=true]:opacity-40 motion-reduce:transition-none data-[state=target]:bg-(--key-target) data-[state=target]:text-(--key-target-ink) data-[state=target]:shadow-[inset_0_0_0_2px_var(--key-target-ring)] data-[state=preview]:bg-(--key-preview) data-[state=preview]:text-(--key-preview-ink) data-[state=held]:translate-y-px data-[state=held]:bg-(--key-held) data-[state=held]:text-(--key-held-ink) data-[state=correct]:bg-(--key-correct) data-[state=correct]:text-(--key-correct-ink) data-[state=wrong]:bg-(--key-wrong) data-[state=wrong]:text-(--key-wrong-ink) data-[state]:bg-none ${
 											black
-												? "z-[1] left-[calc((var(--position)-.305)*var(--white))] h-[63%] w-[calc(var(--white)*.61)] border-(--key-black-edge) bg-linear-to-b from-(--key-black-from) to-(--key-black-to) text-(--key-black-ink) shadow-[inset_0_-6px_var(--key-black-edge),0_3px_4px_#0005]"
-												: "left-[calc(var(--position)*var(--white))] h-full w-(--white) border-(--key-white-edge) bg-linear-to-b from-(--key-white-from) to-(--key-white-to) text-(--key-white-ink) shadow-[inset_0_-4px_var(--key-white-shadow)]"
+												? "z-[1] left-[calc((var(--position)-.305)*var(--white))] h-[62%] w-[calc(var(--white)*.61)] border-(--key-black-edge) bg-linear-to-b from-(--key-black-from) to-(--key-black-to) text-(--key-black-ink) shadow-[inset_0_-5px_0_var(--key-black-edge),0_2px_3px_rgb(0_0_0/0.35)]"
+												: "left-[calc(var(--position)*var(--white))] h-full w-(--white) border-(--key-white-edge) bg-linear-to-b from-(--key-white-from) to-(--key-white-to) text-(--key-white-ink) shadow-[inset_0_-3px_0_var(--key-white-shadow)]"
 										}`}
 										style={{ "--position": position } as CSSProperties}
 										data-state={state}
@@ -297,16 +301,14 @@ export function Keyboard(props: Props) {
 										{state === "target" && (
 											<span aria-hidden="true" className="mb-1 size-1.5 rounded-full bg-current" />
 										)}
-										{(state === "correct" || state === "wrong") && (
-											<span
-												aria-hidden="true"
-												className="mb-0.5 text-[1.1em] leading-none font-bold"
-											>
-												{state === "correct" ? "✓" : "✕"}
-											</span>
-										)}
+										{(state === "correct" || state === "wrong") &&
+											(state === "correct" ? (
+												<Check aria-hidden="true" className="mb-1 size-3 shrink-0" />
+											) : (
+												<X aria-hidden="true" className="mb-1 size-3 shrink-0" />
+											))}
 										{((!black && (pitchClass(note) === 0 || note === low)) || state) && (
-											<span aria-hidden="true" className="pointer-events-none mb-2.5">
+											<span aria-hidden="true" className="pointer-events-none mb-2">
 												{label}
 											</span>
 										)}

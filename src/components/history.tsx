@@ -1,6 +1,5 @@
 import {
 	CircleAlert,
-	Clock3,
 	Download,
 	History as HistoryIcon,
 	LockKeyhole,
@@ -22,7 +21,6 @@ import type { KeyProgress } from "../practice/progress";
 import type { useHistory, HistoryFilter } from "../practice/use-history";
 import { Button } from "./ui/button";
 import { Alert, AlertAction, AlertDescription } from "./ui/alert";
-import { Badge } from "./ui/badge";
 import {
 	Dialog,
 	DialogClose,
@@ -74,14 +72,14 @@ const grade = (score: number) => (score >= 90 ? "correct" : score >= 70 ? "timin
 function KeyGrid({ settings, keys }: { settings: Settings; keys: KeyProgress[] }) {
 	return (
 		<section className="mt-4" aria-label="Progress by key">
-			<h3 className="mb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+			<h3 className="mb-2 text-xs font-medium text-muted-foreground">
 				By key · {familyTitle(settings)}
 			</h3>
 			<ol className="grid grid-cols-6 gap-1">
 				{keys.map((key) => (
 					<li
 						key={key.root}
-						className="grid rounded-md border border-border px-1 py-1 text-center data-[grade=correct]:border-success/40 data-[grade=timing]:border-warning/40 data-[grade=wrong]:border-destructive/40"
+						className="grid rounded-lg border border-border bg-background/60 px-1 py-1.5 text-center dark:bg-(--surface-deep) data-[grade=correct]:border-success/40 data-[grade=timing]:border-warning/40 data-[grade=wrong]:border-destructive/40"
 						data-grade={key.bestAccuracy === null ? undefined : grade(key.bestAccuracy)}
 						title={
 							key.attempts
@@ -89,18 +87,18 @@ function KeyGrid({ settings, keys }: { settings: Settings; keys: KeyProgress[] }
 								: "Not practiced yet"
 						}
 					>
-						<span className="font-mono text-xs font-semibold">{rootName(settings, key.root)}</span>
-						<span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+						<span className="font-mono text-xs font-medium">{rootName(settings, key.root)}</span>
+						<span className="font-mono text-[11px] text-secondary-foreground tabular-nums">
 							{key.bestAccuracy === null ? "—" : `${key.bestAccuracy}%`}
 						</span>
-						<span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+						<span className="font-mono text-[11px] text-muted-foreground tabular-nums">
 							{key.bestBpm === null ? " " : `♩${key.bestBpm}`}
 						</span>
 					</li>
 				))}
 			</ol>
-			<p className="mt-1 text-[11px] text-muted-foreground">
-				Best accuracy, and the fastest tempo played at 90% or better.
+			<p className="mt-2 text-xs text-muted-foreground">
+				Best accuracy, and fastest tempo at 90% or better
 			</p>
 		</section>
 	);
@@ -216,7 +214,7 @@ export function HistoryPanel({
 			{showList && (
 				<>
 					{keys && settings.mode !== "rhythm" && <KeyGrid settings={settings} keys={keys} />}
-					<div className="mt-4 flex items-center gap-1.5">
+					<div className="mt-4 flex items-center gap-2">
 						<Select
 							items={filters}
 							value={history.filter}
@@ -270,8 +268,8 @@ export function HistoryPanel({
 								</EmptyMedia>
 								<EmptyDescription>
 									{history.filter === "all"
-										? "Complete an exercise to see it here."
-										: "No attempts in this category."}
+										? "Complete an exercise to see it here"
+										: "No attempts in this category"}
 								</EmptyDescription>
 							</EmptyHeader>
 						</Empty>
@@ -284,14 +282,14 @@ export function HistoryPanel({
 									<button
 										onClick={() => load(row.settings)}
 										title="Practice this exercise again"
-										className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-muted"
+										className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-150 ease-ui hover:bg-muted"
 									>
 										<span className="grid min-w-0 gap-0.5">
-											<strong className="text-sm font-semibold">{titleFor(row.settings)}</strong>
-											<small className="truncate text-xs text-muted-foreground">
+											<strong className="text-sm font-medium">{titleFor(row.settings)}</strong>
+											<small className="truncate text-xs text-secondary-foreground">
 												{detailFor(row.settings)}
 											</small>
-											<small className="text-[11px] text-muted-foreground">
+											<small className="text-xs text-muted-foreground tabular-nums">
 												<time dateTime={row.createdAt}>
 													{dateFormat.format(new Date(row.createdAt))}
 												</time>
@@ -299,15 +297,14 @@ export function HistoryPanel({
 											</small>
 										</span>
 										<span className="grid shrink-0 justify-items-end gap-0.5">
-											<Badge
-												variant="outline"
-												className="data-[grade=correct]:text-success data-[grade=wrong]:text-destructive data-[grade=timing]:text-warning"
+											<span
+												className="font-mono text-sm font-medium tabular-nums data-[grade=correct]:text-success data-[grade=wrong]:text-destructive data-[grade=timing]:text-warning"
 												data-grade={grade(score)}
 											>
 												{score}%
-											</Badge>
-											<small className="flex items-center gap-1 text-xs text-muted-foreground">
-												<Clock3 size={12} /> {elapsed(row.elapsedMs)}
+											</span>
+											<small className="font-mono text-xs text-muted-foreground tabular-nums">
+												{elapsed(row.elapsedMs)}
 											</small>
 										</span>
 									</button>

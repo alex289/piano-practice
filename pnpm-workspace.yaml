@@ -1,6 +1,3 @@
 # Vite uses esbuild's platform package directly.
 allowBuilds:
   esbuild: false
-permissions:
-  drizzle-kit:
-    skills: true

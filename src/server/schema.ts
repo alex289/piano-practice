@@ -19,22 +19,27 @@ const updatedAt = () =>
 		.$defaultFn(() => new Date())
 		.$onUpdate(() => new Date());
 
-export const user = sqliteTable("user", {
-	id: text("id").primaryKey(),
-	name: text("name").notNull(),
-	email: text("email").notNull().unique(),
-	emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
-	image: text("image"),
-	createdAt: createdAt(),
-	updatedAt: updatedAt(),
-});
+export const user = sqliteTable(
+	"user",
+	{
+		id: text("id").primaryKey(),
+		name: text("name").notNull(),
+		email: text("email").notNull(),
+		emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
+		image: text("image"),
+		createdAt: createdAt(),
+		updatedAt: updatedAt(),
+	},
+	// Not `.unique()`: since Drizzle v1 that is a table constraint, which would rebuild the table.
+	(table) => [uniqueIndex("user_email_unique").on(table.email)],
+);
 
 export const session = sqliteTable(
 	"session",
 	{
 		id: text("id").primaryKey(),
 		expiresAt: date("expires_at").notNull(),
-		token: text("token").notNull().unique(),
+		token: text("token").notNull(),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
 		ipAddress: text("ip_address"),
@@ -43,7 +48,10 @@ export const session = sqliteTable(
 			.notNull()
 			.references(() => user.id, { onDelete: "cascade" }),
 	},
-	(table) => [index("session_user").on(table.userId)],
+	(table) => [
+		uniqueIndex("session_token_unique").on(table.token),
+		index("session_user").on(table.userId),
+	],
 );
 
 export const account = sqliteTable(

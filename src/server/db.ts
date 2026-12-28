@@ -3,7 +3,6 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import * as schema from "./schema.ts";
 
 /** Opens a SQLite file and applies any pending migrations. */
 export function openDatabase(path: string, migrationsFolder = "./drizzle") {
@@ -12,7 +11,7 @@ export function openDatabase(path: string, migrationsFolder = "./drizzle") {
 	try {
 		sqlite.pragma("journal_mode = WAL");
 		sqlite.pragma("foreign_keys = ON");
-		const db = drizzle(sqlite, { schema });
+		const db = drizzle({ client: sqlite });
 		migrate(db, { migrationsFolder });
 		return { db, sqlite };
 	} catch (error) {

@@ -43,3 +43,31 @@ test("migrations create a fresh database and keep data across reopening", (t) =>
 	assert.ok(rows[0].createdAt instanceof Date);
 	assert.equal(second.sqlite.pragma("foreign_keys", { simple: true }), 1);
 });
+
+test("a database migrated by Drizzle 0.x keeps its data and doesn't rerun migrations", (t) => {
+	const dir = mkdtempSync(join(tmpdir(), "piano-upgrade-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	const path = join(dir, "practice.sqlite");
+
+	const old = openDatabase(path);
+	old.db.insert(user).values({ id: "u1", name: "Pianist", email: "u1@example.test" }).run();
+	// Restore the history table as Drizzle 0.x wrote it: no names, and null IDs.
+	old.sqlite.exec(`
+		DROP TABLE __drizzle_migrations;
+		CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric);
+		INSERT INTO __drizzle_migrations (hash, created_at)
+		VALUES ('8369fcffcaa8aeccd985961672f1edbab52f207ca75c98631855c8dc7e7b521f', 1795817736847);
+	`);
+	old.sqlite.close();
+
+	const upgraded = openDatabase(path);
+	t.after(() => upgraded.sqlite.close());
+	assert.equal(upgraded.db.select().from(user).all().length, 1);
+	// A null applied_at marks a migration that was recorded before the upgrade, not run again.
+	assert.deepEqual(
+		upgraded.sqlite
+			.prepare("select name, applied_at from __drizzle_migrations where created_at = 1795817736847")
+			.all(),
+		[{ name: "20261127221536_short_hex", applied_at: null }],
+	);
+});

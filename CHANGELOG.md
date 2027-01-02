@@ -1,5 +1,11 @@
 # piano-practice
 
+## 0.3.1
+
+### Patch Changes
+
+- [#11](https://github.com/alex289/piano-practice/pull/11) [`154b30f`](https://github.com/alex289/piano-practice/commit/154b30fa57aaec558670eaa36887abbc2f8a10ad) Thanks [@alex289](https://github.com/alex289)! - Upgrade the database layer to Drizzle v1. The first start updates the migration history table in an existing database and keeps all accounts and practice history. Back up the database before you upgrade.
+
 ## 0.3.0
 
 ### Minor Changes
